@@ -1,5 +1,5 @@
 // Route: la app se abre aunque no haya conexión. Los datos van aparte (Apps Script).
-const CACHE = 'route-v2';
+const CACHE = 'route-v3';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-192-maskable.png', 'icon-512-maskable.png'];
 
 self.addEventListener('install', (e) => {

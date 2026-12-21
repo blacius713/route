@@ -110,6 +110,7 @@ function all_() {
     try { docs[String(r[0])] = { data: JSON.parse(rowJson_(r)), at: +r[1] || 0 }; } catch (e) {}
   });
   mergeAnalisis_(docs);
+  try { pesosFoto_(docs); } catch (e) {}
   try { const cd = comidasPorDia_(); Object.keys(cd).forEach(function (d) { docs['comidas/' + d] = { data: cd[d], at: 0 }; }); } catch (e) {}
   return docs;
 }
@@ -347,3 +348,17 @@ function impactos_() {
 
 /** Ejecútalo a mano desde el editor para probar el análisis de impactos. */
 function calcularImpactos() { const f = impactos_(); Logger.log(f.length + ' filas en Impactos'); }
+
+// ---------- pesajes leídos de la foto de la báscula (los escribe Claude en PesosFoto) ----------
+// fecha | hora | momento | kg | grasa_pct | musculo_kg | agua_pct | otros | notas
+function pesosFoto_(docs) {
+  tabla_('PesosFoto').forEach(function (r) {
+    const kg = num2_(r.kg); if (isNaN(kg) || !r.fecha) return;
+    const at = aMs_(r.fecha + ' ' + (r.hora || '12:00'));
+    const id = 'weights/f' + r.fecha.replace(/-/g, '') + String(r.hora || '').replace(':', '');
+    const d = { kg: kg, at: at, source: 'foto', momento: r.momento || '' };
+    ['grasa_pct', 'musculo_kg', 'agua_pct'].forEach(function (k, i) { const v = num2_(r[k]); if (!isNaN(v)) d[['grasa', 'musculo', 'agua'][i]] = v; });
+    if (r.otros) d.otros = r.otros;
+    docs[id] = { data: d, at: at };
+  });
+}

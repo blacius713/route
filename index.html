@@ -816,11 +816,18 @@ screens.peso = () => {
       <circle cx="${X(n - 1).toFixed(1)}" cy="${Y(w[n - 1]).toFixed(1)}" r="6" fill="var(--core)" stroke="#0A0A0A" stroke-width="2"/></svg>
       <div class="row tiny dim" style="justify-content:space-between;margin-top:8px">${ws.slice(-12).map((x, i, a) => (a.length <= 7 || i % 2 === 0 || i === a.length - 1) ? `<span>${shortDate(x.at)}</span>` : '').join('')}</div></div>`;
   }
-  return `${head('Peso', 'Báscula de Basic-Fit', 'inicio')}${stats}<section class="card">${chart}</section>
+  const pm = S.ui.pmom || 'antes de entrenar';
+  const pq = 'Route · Peso: te adjunto la foto del análisis de la báscula del Basic-Fit, de hoy ' + dayKey(Date.now()) + ' a las ' + hhmm(Date.now()) + ', ' + pm + '. Léela y guárdala siguiendo el apartado «PESO CON FOTO» de la pestaña Instrucciones de mi hoja Route Salud (' + SHEET_ID_() + ').';
+  const fotoCard = `<section class="card" aria-label="Pesaje con foto" style="gap:12px"><span style="font-size:14px;font-weight:600">Con la foto de la báscula</span>
+    <span class="small muted" style="line-height:1.5">Se abre Claude con el mensaje escrito: adjunta la foto del análisis y envía. Claude lee peso, grasa, músculo y agua y lo guarda aquí.</span>
+    <div class="row" style="flex-wrap:wrap;gap:8px">${['antes de entrenar', 'después de entrenar', 'sin entrenar'].map((m) => `<button class="chip ${m === pm ? 'on' : ''}" aria-pressed="${m === pm}" data-act="pmom" data-v="${m}">${m.charAt(0).toUpperCase() + m.slice(1)}</button>`).join('')}</div>
+    <a class="btn btn-neon" href="${esc(CLAUDE_NEW + encodeURIComponent(pq))}" target="_blank" rel="noopener" style="height:52px;display:flex;align-items:center;justify-content:center;text-decoration:none">Abrir Claude y adjuntar la foto</a>
+    <button class="btn" data-act="w-refresh" style="height:44px">Ya lo ha guardado: actualizar</button></section>`;
+  return `${head('Peso', 'Báscula de Basic-Fit', 'inicio')}${stats}<section class="card">${chart}</section>${fotoCard}
   <section class="card" aria-label="Apuntar peso"><span style="font-size:14px;font-weight:600">Apuntar un pesaje</span>
     <div class="row"><button class="step" data-act="wd" data-d="-0.1" aria-label="Restar 100 gramos">−</button><span class="grow disp num" style="text-align:center;font-size:26px">${fmtN(draft)} kg</span><button class="step" data-act="wd" data-d="0.1" aria-label="Sumar 100 gramos">+</button></div>
     <button class="btn btn-acc" data-act="save-weight">Guardar</button></section>
-  ${ws.length ? `<div class="col" style="gap:6px">${ws.slice().reverse().slice(0, 10).map((x) => `<div class="row small" style="justify-content:space-between;padding:8px 4px;border-bottom:1px solid var(--line)"><span class="muted">${shortDate(x.at)}</span><span class="num">${fmtN(x.kg)} kg</span><button class="icon-btn" style="width:30px;height:30px;border:none;background:none;color:var(--dim)" data-act="del-weight" data-id="${x.id}" aria-label="Borrar pesaje">${ICON.x}</button></div>`).join('')}</div>` : ''}`;
+  ${ws.length ? `<div class="col" style="gap:6px">${ws.slice().reverse().slice(0, 10).map((x) => `<div class="row small" style="justify-content:space-between;padding:8px 4px;border-bottom:1px solid var(--line)"><span class="muted">${shortDate(x.at)} ${hhmm(x.at)}${x.momento ? ' · ' + esc(x.momento) : ''}${x.grasa ? ' · ' + esc(String(x.grasa)) + ' % grasa' : ''}</span><span class="num">${fmtN(x.kg)} kg</span><button class="icon-btn" style="width:30px;height:30px;border:none;background:none;color:var(--dim)" data-act="del-weight" data-id="${x.id}" aria-label="Borrar pesaje">${ICON.x}</button></div>`).join('')}</div>` : ''}`;
 };
 
 // ----- AJUSTES -----
@@ -1164,6 +1171,8 @@ const act = {
   'del-session-ok': (el) => { const id = el.dataset.id; delete S.sessions[id]; dbDelete('sessions/' + id); tombstone(id); closeSheet(); go('historial'); },
   wd: (el) => { const cur = S.ui.wdraft ?? (weightList().slice(-1)[0] || {}).kg ?? 72.6; S.ui.wdraft = Math.round((cur + +el.dataset.d) * 10) / 10; render(false); },
   'save-weight': () => { const kg = S.ui.wdraft ?? (weightList().slice(-1)[0] || {}).kg ?? 72.6; const id = uid('w'); S.weights[id] = { kg, at: Date.now(), source: 'manual' }; dbWrite('weights/' + id, S.weights[id]); S.ui.wdraft = null; toast('Peso guardado.'); render(false); },
+  pmom: (el) => { S.ui.pmom = el.dataset.v; render(false); },
+  'w-refresh': async () => { if (db) await db.refresh(); toast('Pesajes actualizados.'); render(false); },
   'del-weight': (el) => { delete S.weights[el.dataset.id]; dbDelete('weights/' + el.dataset.id); render(false); },
   color: (el) => setSetting('accent', el.dataset.v),
   set: (el) => setSetting(el.dataset.k, +el.dataset.v),
