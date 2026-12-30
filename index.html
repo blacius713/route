@@ -470,7 +470,15 @@ const ring = (inner, { radius = 26, pad = 2, cls = '', style = '', sweep = 'var(
     ${inner}</div>`;
 
 // ----- INICIO -----
-screens.inicio = () => { const html = inicioBase(); const p = sessionList().find((x) => !x.analysis && Date.now() - x.startedAt < 4 * 86400000);
+screens.inicio = () => { const html = inicioBase();
+  const pend = sessionList().filter((x) => !x.analysis && x.endedAt && Date.now() - x.startedAt < 45 * 86400000).sort((a, b) => a.startedAt - b.startedAt);
+  const ins = (b) => { const i = html.indexOf('</header>'); return i >= 0 ? html.slice(0, i + 9) + b + html.slice(i + 9) : b + html; };
+  if (pend.length >= 2) { const A = S.ui.anAll || {};
+    const body = A.state === 'busy' ? '<span class="small muted">Preparando tus datos en la hoja…</span>'
+      : A.state === 'ready' ? `<a class="btn btn-neon" href="${esc(A.url)}" target="_blank" rel="noopener" style="height:50px;display:flex;align-items:center;justify-content:center;text-decoration:none">Abrir Claude</a><span class="tiny muted">Dale a enviar; cuando termine, vuelve y aparecerán los análisis.</span>`
+      : `${A.err ? `<span class="small" style="color:#FCA5A5">${esc(A.err)}</span>` : ''}<button class="btn btn-neon" data-act="an-all" style="height:50px">Analizar las ${pend.length} de golpe</button>`;
+    return ins(`<section class="card" style="gap:10px;border:1.5px solid var(--a45)"><span style="font-size:15px;font-weight:700;color:var(--core)">Tienes ${pend.length} entrenos sin analizar</span><span class="small muted">${pend.map((x) => esc(TYPES[x.type] || x.type) + ' ' + shortDate(x.startedAt)).join(' · ')}</span>${body}</section>`); }
+  const p = pend[pend.length - 1];
   if (!p) return html; const ready = (p.endedAt || p.startedAt) + WAIT_MIN * 60000;
   const banner = `<button class="card" data-act="an-open" data-id="${p.id}" style="text-align:left;gap:4px;border:1.5px solid var(--a45);cursor:pointer;width:100%"><span style="font-size:15px;font-weight:700;color:var(--core)">Analizar ${esc(TYPES[p.type] || p.type)} del ${shortDate(p.startedAt)}</span><span class="small muted">${Date.now() < ready ? 'La bajada de pulso estará hacia las ' + hhmm(ready) + ' (o algo después, según sincronice la Fitbit)' : 'Pulsa para analizarla con Claude'}</span></button>`;
   const i = html.indexOf('</header>'); return i >= 0 ? html.slice(0, i + 9) + banner + html.slice(i + 9) : banner + html; };
@@ -1162,6 +1170,17 @@ const act = {
   'an-open': (el) => { S.view = el.dataset.id; go('analizando'); },
   'an-start': (el) => prepAnalysis(el.dataset.id || S.view),
   'an-refresh': async (el) => { const id = el.dataset.id; if (db) await db.refresh(); const s = S.sessions[id]; if (s && s.analysis) { const a = anOf(id); a.force = false; a.prep = null; go('resumen'); } else toast('Todavía no ha llegado. Cuando Claude lo guarde, aparecerá aquí.'); },
+  'an-all': async () => {
+    const pend = sessionList().filter((x) => !x.analysis && x.endedAt && Date.now() - x.startedAt < 45 * 86400000).sort((a, b) => a.startedAt - b.startedAt);
+    S.ui.anAll = { state: 'busy' }; render(false);
+    try {
+      const parts = []; for (const x of pend) parts.push('===== SESIÓN ' + x.id + ' =====\n' + (await buildContext(x.id)).text);
+      const ids = pend.map((x) => x.id);
+      await api({ action: 'peticion', id: 'varias:' + ids.join(','), texto: 'ANÁLISIS DE ' + ids.length + ' SESIONES SEGUIDAS (de la más antigua a la más reciente)\n\n' + parts.join('\n\n') }, 60000);
+      const q = 'Route · Analiza mis ' + ids.length + ' entrenos sin analizar (' + pend.map((x) => (TYPES[x.type] || x.type).toLowerCase() + ' ' + shortDate(x.startedAt)).join(', ') + '). Sigue la pestaña Instrucciones de mi hoja Route Salud (' + SHEET_ID_() + '), apartado «VARIAS SESIONES»; los datos están en la pestaña Peticion.';
+      S.ui.anAll = { state: 'ready', url: CLAUDE_NEW + encodeURIComponent(q) };
+    } catch (e) { S.ui.anAll = { err: 'No he podido dejar tus datos en la hoja (' + mcpMsg(e) + '). Reintenta.' }; }
+    if (S.screen === 'inicio') render(false); },
   'ask-reset': () => { S.ui.ask = null; render(false); },
   'an-go': (el) => { const id = el.dataset.id, s = S.sessions[id], a = anOf(id); if (!s) return; s.respuestas = (a.resp || []).slice(); S.sessions[id] = s; dbWrite('sessions/' + id, s); runAnalysis(id); },
   'an-check': (el) => { const a = anOf(el.dataset.id); a.checkedAt = 0; checkHrUntil(el.dataset.id); render(false); },
