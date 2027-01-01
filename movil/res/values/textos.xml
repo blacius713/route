@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nombre">Route Bloqueo</string>
+    <string name="permiso">Mira qué app tienes delante mientras dura un foco de Route y tapa las que no están en tu lista. No lee lo que hay en la pantalla ni lo que escribes, y no tiene permiso de internet.</string>
+    <color name="fondo">#0A0A0A</color>
+    <style name="Tema" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/fondo</item>
+    </style>
+</resources>

@@ -1,0 +1,20 @@
+// Todas las pantallas. Cada una se apunta sola al cargarse.
+import './inicio.js';
+import './calendario.js';
+import './estado.js';
+import './tronco.js';
+import './entreno.js';
+import './terminar.js';
+import './analizar.js';
+import './resumen.js';
+import './peso.js';
+import './hojas.js';
+import './semana.js';
+import './bloqueo.js';
+import './frente.js';
+import './raices.js';
+import './rumbo.js';
+import './duda.js';
+import './practica.js';
+import './cierre.js';
+import './ajustes.js';

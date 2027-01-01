@@ -1,143 +1,156 @@
 /**
- * Route API — guarda y lee los datos de la app Route en la hoja "Route Salud".
- * Despliegue: Implementar > Nueva implementación > Aplicación web
- *   Ejecutar como: Yo · Quién tiene acceso: Cualquier usuario
- * Propiedad del script ROUTE_TOKEN: la clave que usa la app (la crea configurar()).
+ * Route API, versión 2. Guarda y lee los datos de Route en tu hoja «Route Salud».
+ *
+ * Cómo se instala: docs/SERVIDOR.md. En corto: pegar este archivo con el ID de tu hoja y appsscript.json, ejecutar configurar()
+ * y publicar una versión nueva de la MISMA implementación, para que la dirección no cambie.
+ * La app funciona también con la versión 1. Esta añade: solo se baja lo que ha cambiado, tu Google Calendar dentro de Route,
+ * lo que apuntas en Route copiado a Google (que es quien puede avisarte) y la pestaña Bandeja para tus chats.
+ *
+ * Propiedad del script ROUTE_TOKEN: la clave que usa la app. La crea configurar() y no se escribe en ningún otro sitio.
  */
 const SHEET_ID = '__SHEET_ID__';
 const TZ = 'Europe/Madrid';
-const DB = 'RouteDB';          // path | updatedAt | json (troceado en columnas C…)
-const AN = 'Analisis';         // sesion_id | escrito_en | analisis | plan_tipo | plan_motivo | plan_objetivo
-const PET = 'Peticion';        // A1: id · A2: creado · A3…: contexto troceado
-const CHUNK = 45000;
+const V = 2;
+const CHUNK = 45000; // una celda admite 50.000 caracteres
 
-/** Ejecuta esto una vez desde el editor: crea la clave y las pestañas. */
+const DB = 'RouteDB', DB_CAB = ['path', 'updatedAt', 'json']; // un documento por fila; el json se trocea en C, D, E…
+const AN = 'Analisis', AN_CAB = ['sesion_id', 'escrito_en', 'analisis', 'plan_tipo', 'plan_motivo', 'plan_objetivo']; // lo escribe Claude
+const PET = 'Peticion'; // A1: id · A2: creado · A3…: contexto troceado, lo que lee Claude
+const BAN = 'Bandeja', BAN_CAB = ['fecha', 'origen', 'tipo', 'texto', 'para', 'hora', 'enlace']; // lo que mandan tus otros chats
+const COP = 'CopiaCalendario', COP_CAB = ['agenda_id', 'firma', 'evento', 'serie']; // qué hay copiado en Google Calendar
+const COM = 'Comidas', COM_CAB = ['fecha', 'hora', 'tipo', 'descripcion', 'gramos', 'kcal', 'prot_g', 'carb_g', 'grasa_g', 'fuente', 'confianza', 'sin_gluten', 'notas'];
+const HAB = 'Habitos', HAB_CAB = ['fecha', 'habito', 'valor', 'notas'];
+const IMP = 'Impactos', IMP_CAB = ['actualizado', 'conducta', 'resultado', 'n_si', 'n_no', 'media_si', 'media_no', 'diferencia', 'ic95_bajo', 'ic95_alto', 'lectura'];
+
+/** Se ejecuta a mano desde el editor, una vez por instalación. Repetirlo no rompe nada: solo crea lo que falte. */
 function configurar() {
   const p = PropertiesService.getScriptProperties();
-  let tok = p.getProperty('ROUTE_TOKEN');
-  if (!tok) { tok = Utilities.getUuid().replace(/-/g, ''); p.setProperty('ROUTE_TOKEN', tok); }
-  hoja_(DB, ['path', 'updatedAt', 'json']);
-  hoja_(AN, ['sesion_id', 'escrito_en', 'analisis', 'plan_tipo', 'plan_motivo', 'plan_objetivo']);
-  hoja_(PET, ['id']);
-  hoja_(COM, COM_CAB);
-  hoja_(HAB, ['fecha', 'habito', 'valor', 'notas']);
-  Logger.log('Clave de Route: ' + tok);
-  return tok;
+  if (!p.getProperty('ROUTE_TOKEN')) {
+    p.setProperty('ROUTE_TOKEN', Utilities.getUuid().replace(/-/g, ''));
+    Logger.log('Clave nueva. Tu enlace personal es la dirección de la app seguida de #k=' + p.getProperty('ROUTE_TOKEN'));
+  } else Logger.log('La clave sigue siendo la misma.');
+  hoja_(AN, AN_CAB); hoja_(PET, ['id']); hoja_(COM, COM_CAB); hoja_(HAB, HAB_CAB); hoja_(BAN, BAN_CAB);
+  hueco_(hoja_(DB, DB_CAB), 3000);
+  try { Logger.log('Google Calendar: ' + conCerrojo_(function () { calRoute_(false); return copiarAgenda_(leerDb_()); }) + ' cosas copiadas al calendario «' + CAL + '».'); }
+  catch (e) { Logger.log('Google Calendar, sin conectar: ' + e.message); }
+  Logger.log('Listo. Falta publicar una versión nueva de la implementación.');
 }
 
-function doGet(e) { return handle_((e && e.parameter) || {}); }
+// ---------- peticiones de la app ----------
+function doGet() { return out_({ ok: false, error: 'post' }); } // la clave no viaja nunca en una dirección
 function doPost(e) {
   let p = {};
-  try { p = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (x) { return out_({ ok: false, error: 'json' }); }
+  try { p = JSON.parse((e && e.postData && e.postData.contents) || '{}') || {}; } catch (x) { return out_({ ok: false, error: 'json' }); }
   return handle_(p);
 }
 
+const ACCIONES = {
+  ping: function () { return {}; },
+  all: function () { return { docs: todo_(), sheet: SHEET_ID }; },
+  cambios: function (p) { return cambios_(p.firmas || {}); },
+  batch: function (p) { return conCerrojo_(function () { return { res: aplicar_(p.ops || []) }; }); },
+  values: function (p) { return { values: valores_(p.range) }; },
+  peticion: function (p) { return conCerrojo_(function () { peticion_(String(p.id || ''), String(p.texto || '')); return {}; }); },
+  agenda: function (p) { try { return agenda_(p.desde, p.hasta); } catch (e) { console.warn('calendario', e); throw new Error('calendario'); } },
+  impactos: function () { return { filas: impactos_() }; }
+};
 function handle_(p) {
   const tok = PropertiesService.getScriptProperties().getProperty('ROUTE_TOKEN');
   if (!tok || p.token !== tok) return out_({ ok: false, error: 'token' });
-  try {
-    if (p.action === 'ping') return out_({ ok: true, now: Date.now() });
-    if (p.action === 'all') return out_({ ok: true, docs: all_(), now: Date.now(), sheet: SHEET_ID });
-    if (p.action === 'values') return out_({ ok: true, values: values_(p.range) });
-    if (p.action === 'impactos') return out_({ ok: true, filas: impactos_() });
-    if (p.action === 'batch') {
-      const lock = LockService.getScriptLock(); lock.waitLock(25000);
-      try {
-        const res = (p.ops || []).map(applyOp_);
-        SpreadsheetApp.flush();
-        return out_({ ok: true, res: res, now: Date.now() });
-      } finally { lock.releaseLock(); }
-    }
-    if (p.action === 'peticion') {
-      const lock = LockService.getScriptLock(); lock.waitLock(25000);
-      try { peticion_(String(p.id || ''), String(p.texto || '')); return out_({ ok: true }); }
-      finally { lock.releaseLock(); }
-    }
-    return out_({ ok: false, error: 'action' });
-  } catch (err) {
-    return out_({ ok: false, error: String(err && err.message || err) });
-  }
+  if (!Object.prototype.hasOwnProperty.call(ACCIONES, p.action)) return out_({ ok: false, error: 'action' });
+  try { return out_(Object.assign({ ok: true, v: V, now: Date.now() }, ACCIONES[p.action](p))); }
+  catch (err) { return out_({ ok: false, error: String((err && err.message) || err) }); }
 }
-
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
-function ss_() { return SpreadsheetApp.openById(SHEET_ID); }
+/** De uno en uno: dos escrituras a la vez en la misma hoja se pisan. */
+function conCerrojo_(f) { const c = LockService.getScriptLock(); c.waitLock(25000); try { const r = f(); SpreadsheetApp.flush(); return r; } finally { c.releaseLock(); } }
+
+// ---------- la hoja ----------
+let libro_ = null;
+function ss_() { return libro_ || (libro_ = SpreadsheetApp.openById(SHEET_ID)); }
 function hoja_(nombre, cab) {
-  const ss = ss_(); let h = ss.getSheetByName(nombre);
-  if (!h) { h = ss.insertSheet(nombre); h.getRange(1, 1, 1, cab.length).setValues([cab]); h.setFrozenRows(1); }
+  let h = ss_().getSheetByName(nombre);
+  if (!h) { h = ss_().insertSheet(nombre); h.getRange(1, 1, 1, cab.length).setValues([cab]); h.setFrozenRows(1); }
   return h;
+}
+/** Que haya sitio hasta la fila (y la columna) que se va a escribir, con margen para no ampliar cada vez. */
+function hueco_(h, filas, columnas) {
+  const f = h.getMaxRows(), c = h.getMaxColumns();
+  if (filas > f) h.insertRowsAfter(f, Math.max(filas - f, 500));
+  if (columnas > c) h.insertColumnsAfter(c, columnas - c);
 }
 
 // ---------- documentos ----------
+/** Lee RouteDB una sola vez. Si un documento está repetido, vale el más reciente y el otro se quita al escribir. */
 function leerDb_() {
-  const h = hoja_(DB, ['path', 'updatedAt', 'json']);
-  const n = h.getLastRow(), m = Math.max(3, h.getLastColumn());
-  const rows = n > 1 ? h.getRange(2, 1, n - 1, m).getValues() : [];
-  return { h: h, rows: rows };
-}
-function rowJson_(r) { let s = ''; for (let j = 2; j < r.length; j++) s += r[j] === '' || r[j] == null ? '' : String(r[j]); return s; }
-
-/** Primera vez: copia los datos de la Route antigua (pestaña Migracion, JSON comprimido) a RouteDB. */
-function migrar_() {
-  const hm = ss_().getSheetByName('Migracion'); if (!hm) return false;
-  const b64 = hm.getRange('A1:A10').getDisplayValues().map(function (r) { return r[0]; }).join('');
-  if (!b64) return false;
-  const json = Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(b64), 'application/x-gzip')).getDataAsString('UTF-8');
-  const docs = JSON.parse(json);
-  const h = hoja_(DB, ['path', 'updatedAt', 'json']);
-  const vals = Object.keys(docs).map(function (p) {
-    const s = JSON.stringify(docs[p].data); const parts = [];
-    for (let i = 0; i < s.length; i += CHUNK) parts.push(s.slice(i, i + CHUNK));
-    return [p, docs[p].at || Date.now()].concat(parts);
+  const h = hoja_(DB, DB_CAB), n = h.getLastRow(), m = Math.max(3, h.getLastColumn());
+  const db = { h: h, ancho: m, ultima: Math.max(1, n), mapa: {}, sobran: [] };
+  (n > 1 ? h.getRange(2, 1, n - 1, m).getValues() : []).forEach(function (r, i) {
+    const p = String(r[0]); if (!p) return;
+    const f = { fila: i + 2, at: +r[1] || 0, json: r.slice(2).join('') }, antes = db.mapa[p];
+    if (antes && antes.at > f.at) { db.sobran.push(f.fila); return; }
+    if (antes) db.sobran.push(antes.fila);
+    db.mapa[p] = f;
   });
-  const w = Math.max.apply(null, vals.map(function (v) { return v.length; }));
-  vals.forEach(function (v) { while (v.length < w) v.push(''); });
-  const rg = h.getRange(2, 1, vals.length, w); rg.setNumberFormat('@'); h.getRange(2, 2, vals.length, 1).setNumberFormat('0');
-  rg.setValues(vals);
-  hm.getRange('A1:A10').clearContent(); hm.getRange('B1').setValue('Migrado ' + Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm'));
-  SpreadsheetApp.flush();
-  return true;
+  return db;
 }
+function dato_(f) { try { return f ? JSON.parse(f.json) : undefined; } catch (e) { return undefined; } }
 
-function all_() {
-  let { rows } = leerDb_();
-  if (!rows.some(function (r) { return r[0]; })) {
-    const lock = LockService.getScriptLock(); lock.waitLock(25000);
-    try { if (migrar_()) rows = leerDb_().rows; } finally { lock.releaseLock(); }
-  }
-  const docs = {};
-  rows.forEach(function (r) {
-    if (!r[0]) return;
-    try { docs[String(r[0])] = { data: JSON.parse(rowJson_(r)), at: +r[1] || 0 }; } catch (e) {}
-  });
+function todo_() {
+  const db = leerDb_(), docs = {};
+  Object.keys(db.mapa).forEach(function (p) { const d = dato_(db.mapa[p]); if (d !== undefined) docs[p] = { data: d, at: db.mapa[p].at }; });
   mergeAnalisis_(docs);
-  try { pesosFoto_(docs); } catch (e) {}
-  try { const cd = comidasPorDia_(); Object.keys(cd).forEach(function (d) { docs['comidas/' + d] = { data: cd[d], at: 0 }; }); } catch (e) {}
+  try { pesosFoto_(docs); } catch (e) { console.warn('pesos', e); }
+  try { const cd = comidasPorDia_(); Object.keys(cd).forEach(function (d) { docs['comidas/' + d] = { data: cd[d], at: 0 }; }); } catch (e) { console.warn('comidas', e); }
   return docs;
 }
+/** La app manda una firma corta de cada documento que tiene; se le contesta solo con lo que no coincida. */
+function cambios_(firmas) {
+  const docs = todo_(), out = {};
+  Object.keys(docs).forEach(function (p) { if (firmas[p] !== firma_(JSON.stringify(docs[p].data))) out[p] = docs[p]; });
+  return { docs: out, quitados: Object.keys(firmas).filter(function (p) { return !docs[p]; }), sheet: SHEET_ID };
+}
+/** Igual, letra a letra, que firma() en js/nucleo/util.js. */
+function firma_(txt) {
+  let a = 0x811c9dc5, b = 0x01000193;
+  for (let i = 0; i < txt.length; i++) { const c = txt.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193) >>> 0; b = Math.imul(b + c, 0x85ebca6b) >>> 0; b ^= b >>> 13; }
+  return txt.length.toString(36) + '.' + a.toString(36) + '.' + (b >>> 0).toString(36);
+}
 
-function applyOp_(op) {
-  const path = String(op.path || ''); if (!path) return { ok: false };
-  const { h, rows } = leerDb_();
-  let idx = -1; for (let i = 0; i < rows.length; i++) if (String(rows[i][0]) === path) { idx = i; break; }
-  if (op.op === 'del') {
-    if (idx >= 0) h.deleteRow(idx + 2);
+/**
+ * Aplica los cambios de la app. Si la hoja tiene una versión posterior, se contesta «stale» y la app decide. También si el cambio
+ * se hizo sobre otra versión (op.base): entre medias escribió otro aparato, y la app tiene que juntar los dos antes de guardar.
+ */
+function aplicar_(ops) {
+  const db = leerDb_(), poner = {}, fuera = db.sobran.slice(), quitadas = [];
+  const res = ops.map(function (op) {
+    const p = String(op.path || ''); if (!p) return { ok: false };
+    const f = db.mapa[p], at = +op.at || Date.now();
+    if (f && (f.at > at || (op.op !== 'del' && op.base !== undefined && f.at !== +op.base))) return { ok: true, stale: true };
+    if (op.op === 'del') { if (f) { if (f.fila) fuera.push(f.fila); delete db.mapa[p]; } delete poner[p]; quitadas.push(p); return { ok: true }; }
+    db.mapa[p] = { fila: f ? f.fila : 0, at: at, json: JSON.stringify(op.data == null ? null : op.data) }; poner[p] = true;
     return { ok: true };
-  }
-  const at = +op.at || Date.now();
-  if (idx >= 0 && (+rows[idx][1] || 0) > at) return { ok: true, stale: true }; // ya hay algo más nuevo
-  const json = JSON.stringify(op.data == null ? null : op.data);
-  const parts = []; for (let i = 0; i < json.length; i += CHUNK) parts.push(json.slice(i, i + CHUNK));
-  if (!parts.length) parts.push('null');
-  const width = Math.max(h.getLastColumn() - 2, parts.length, 1);
-  const vals = [path, at].concat(parts); while (vals.length < width + 2) vals.push('');
-  const rowN = idx >= 0 ? idx + 2 : h.getLastRow() + 1;
-  const rng = h.getRange(rowN, 1, 1, vals.length);
-  rng.setNumberFormat('@'); h.getRange(rowN, 2).setNumberFormat('0');
-  rng.setValues([vals]);
-  if (/^sessions\/[^/]+$/.test(path) && op.data && op.data.endedAt) {
-    try { espejoSesion_(path.slice(9), op.data); } catch (e) { console.warn('espejo', e); }
-  }
-  return { ok: true };
+  });
+  escribir_(db, Object.keys(poner), fuera);
+  // copias legibles: si algo falla aquí, los datos ya están guardados
+  Object.keys(poner).concat(quitadas).filter(function (p) { return /^sessions\/[^/]+$/.test(p); }).forEach(function (p) {
+    try { const s = dato_(db.mapa[p]); if (!db.mapa[p]) quitarEspejo_(p.slice(9)); else if (s && s.endedAt) espejoSesion_(p.slice(9), s); } catch (e) { console.warn('espejo', p, e); }
+  });
+  if (Object.keys(poner).concat(quitadas).some(function (p) { return /^agenda\/|^settings\/main$/.test(p); })) try { copiarAgenda_(db); } catch (e) { console.warn('calendario', e); }
+  return res;
+}
+function escribir_(db, rutas, fuera) {
+  const filas = rutas.map(function (p) { const f = db.mapa[p], v = [p, f.at]; for (let i = 0; i < f.json.length; i += CHUNK) v.push(f.json.slice(i, i + CHUNK)); return v; });
+  const ancho = Math.max.apply(null, [db.ancho].concat(filas.map(function (v) { return v.length; }))), nuevas = [], h = db.h;
+  const formato = ['@', '0']; while (formato.length < ancho) formato.push('@');
+  filas.forEach(function (v) { while (v.length < ancho) v.push(''); });
+  hueco_(h, db.ultima + rutas.length, ancho);
+  filas.forEach(function (v, i) {
+    const f = db.mapa[rutas[i]]; if (!f.fila) { f.fila = db.ultima + nuevas.length + 1; nuevas.push(v); return; }
+    h.getRange(f.fila, 1, 1, ancho).setNumberFormats([formato]).setValues([v]);
+  });
+  if (nuevas.length) h.getRange(db.ultima + 1, 1, nuevas.length, ancho).setNumberFormats(nuevas.map(function () { return formato; })).setValues(nuevas);
+  fuera.sort(function (a, b) { return b - a; }).forEach(function (n) { h.deleteRow(n); }); // de abajo arriba, para que los números sigan valiendo
 }
 
 // ---------- análisis que escribe Claude ----------
@@ -165,8 +178,8 @@ function mergeAnalisis_(docs) {
   });
 }
 
-// ---------- lectura de rangos (Fitbit) ----------
-function values_(range) {
+// ---------- lectura de rangos (Fitbit, notas, bandeja) ----------
+function valores_(range) {
   const v = ss_().getRange(String(range)).getDisplayValues();
   while (v.length && v[v.length - 1].every(function (c) { return c === ''; })) v.pop();
   return v;
@@ -174,33 +187,109 @@ function values_(range) {
 
 // ---------- petición para el chat de Claude ----------
 function peticion_(id, texto) {
-  const h = hoja_(PET, ['id']);
-  h.clearContents();
-  const parts = []; for (let i = 0; i < texto.length; i += CHUNK) parts.push([texto.slice(i, i + CHUNK)]);
-  const vals = [[id], [Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm')]].concat(parts);
-  const rng = h.getRange(1, 1, vals.length, 1); rng.setNumberFormat('@'); rng.setValues(vals);
+  const h = hoja_(PET, ['id']), partes = []; h.clearContents();
+  for (let i = 0; i < texto.length; i += CHUNK) partes.push([texto.slice(i, i + CHUNK)]);
+  const v = [[id], [f_(Date.now())]].concat(partes); hueco_(h, v.length);
+  h.getRange(1, 1, v.length, 1).setNumberFormat('@').setValues(v);
+}
+
+// ---------- Google Calendar ----------
+const CAL = 'Route';
+/** Lo que hay en los calendarios que tienes marcados en Google. El de Route no: es una copia de lo que la app ya sabe. */
+function agenda_(desde, hasta) {
+  const a = new Date(desde + 'T00:00:00'), b = new Date(sumarDias_(hasta, 1) + 'T00:00:00'), mio = calRoute_(false), idMio = mio && mio.getId(), out = [];
+  CalendarApp.getAllCalendars().forEach(function (c) {
+    if (c.isHidden() || !c.isSelected() || c.getId() === idMio) return;
+    c.getEvents(a, b).forEach(function (e) {
+      if (e.getMyStatus() === CalendarApp.GuestStatus.NO) return; // invitaciones que has rechazado
+      const dia = e.isAllDayEvent();
+      out.push({ id: e.getId(), titulo: e.getTitle(), ini: (dia ? e.getAllDayStartDate() : e.getStartTime()).getTime(), fin: (dia ? e.getAllDayEndDate() : e.getEndTime()).getTime(), dia: dia, lugar: e.getLocation() || '', cal: c.getName() });
+    });
+  });
+  return { eventos: out, copia: !!mio };
+}
+function calRoute_(crear) {
+  const p = PropertiesService.getScriptProperties(), id = p.getProperty('CAL_ROUTE');
+  let c = (id && CalendarApp.getCalendarById(id)) || CalendarApp.getOwnedCalendarsByName(CAL)[0] || null;
+  if (!c && crear) c = CalendarApp.createCalendar(CAL, { description: 'Copia de lo que apuntas en Route, para que el móvil te avise. Se cambia en la app.', timeZone: TZ });
+  if (c && c.getId() !== id) p.setProperty('CAL_ROUTE', c.getId());
+  return c;
+}
+/**
+ * Deja el calendario «Route» igual que la agenda de la app. Apunta en la pestaña CopiaCalendario qué ha copiado, para cambiar o quitar
+ * solo lo suyo. Lo pasado no se toca. Con el ajuste «Copiar a Google» quitado, retira todas las copias.
+ */
+function copiarAgenda_(db) {
+  const quiero = {}, hoy = diaDe_(Date.now()), h = hoja_(COP, COP_CAB), n = h.getLastRow(), hay = {};
+  if ((dato_(db.mapa['settings/main']) || {}).copiaGoogle !== false) Object.keys(db.mapa).forEach(function (p) { const e = p.indexOf('agenda/') === 0 && dato_(db.mapa[p]); if (e && e.fecha) quiero[p.slice(7)] = e; });
+  (n > 1 ? h.getRange(2, 1, n - 1, 4).getDisplayValues() : []).forEach(function (r) { if (r[0]) hay[r[0]] = { firma: r[1], evento: r[2], serie: r[3] === 'sí' }; });
+  const f = function (id) { return firma_(JSON.stringify(quiero[id])); }, acabado = function (e) { return e.rep ? !!e.rep.hasta && e.rep.hasta < hoy : (e.hasta || e.fecha) < hoy; };
+  const sobra = Object.keys(hay).filter(function (id) { return !quiero[id] || f(id) !== hay[id].firma; }), falta = Object.keys(quiero).filter(function (id) { return (!hay[id] || sobra.indexOf(id) >= 0) && !acabado(quiero[id]); });
+  if (!sobra.length && !falta.length) return 0;
+  const cal = calRoute_(falta.length > 0);
+  try {
+    sobra.forEach(function (id) { borrarCopia_(cal, hay[id]); delete hay[id]; });
+    falta.forEach(function (id) { const x = crearCopia_(cal, quiero[id]); hay[id] = { firma: f(id), evento: x.getId(), serie: !!quiero[id].rep }; vestir_(x, quiero[id]); });
+  } finally { // aunque se corte a medias, queda apuntado lo que sí se ha copiado: así no sale dos veces
+    const v = Object.keys(hay).map(function (id) { return [id, hay[id].firma, hay[id].evento, hay[id].serie ? 'sí' : '']; });
+    if (n > 1) h.getRange(2, 1, n - 1, 4).clearContent();
+    if (v.length) { hueco_(h, 1 + v.length); h.getRange(2, 1, v.length, 4).setNumberFormat('@').setValues(v); }
+  }
+  return falta.length;
+}
+function cuando_(k, hora) { return new Date(k + 'T' + (hora || '00:00') + ':00'); }
+function crearCopia_(cal, e) {
+  const op = { location: e.lugar || '', description: (e.nota ? e.nota + '\n\n' : '') + 'Apuntado en Route. Cámbialo en la app: esta copia se actualiza sola.' }, ini = cuando_(e.fecha, e.hora);
+  let fin = e.hora ? (e.fin ? cuando_(e.fecha, e.fin) : new Date(ini.getTime() + 3600000)) : null;
+  if (fin && fin <= ini) fin = cuando_(sumarDias_(e.fecha, 1), e.fin);
+  if (e.rep) {
+    const D = CalendarApp.Weekday, S = [D.SUNDAY, D.MONDAY, D.TUESDAY, D.WEDNESDAY, D.THURSDAY, D.FRIDAY, D.SATURDAY];
+    let r = CalendarApp.newRecurrence().addWeeklyRule().onlyOnWeekdays((e.rep.dias || []).map(function (d) { return S[d]; })).weekStartsOn(D.MONDAY).interval(e.rep.cada || 1);
+    if (e.rep.hasta) r = r.until(cuando_(e.rep.hasta, '23:59'));
+    (e.menos || []).forEach(function (k) { r = r.addDateExclusion(cuando_(k, e.hora)); });
+    return e.hora ? cal.createEventSeries(e.titulo, ini, fin, r, op) : cal.createAllDayEventSeries(e.titulo, ini, r, op);
+  }
+  if (e.hora) return cal.createEvent(e.titulo, ini, fin, op);
+  return e.hasta && e.hasta > e.fecha ? cal.createAllDayEvent(e.titulo, ini, cuando_(sumarDias_(e.hasta, 1)), op) : cal.createAllDayEvent(e.titulo, ini, op);
+}
+/** Avisos (en minutos antes) y color de cada tipo. En lo de todo el día se cuenta desde las doce de la noche: 240 es a las ocho de la tarde de la víspera.
+    Lo corto, como un paseo, avisa justo antes: cinco minutos es lo mínimo que deja Google. */
+function vestir_(x, e) {
+  const C = CalendarApp.EventColor, T = { estudio: [[10], C.GREEN], examen: [[1440, 120], C.RED], reunion: [[60, 10], C.BLUE], entreno: [[30], C.ORANGE], otro: [[30], C.MAUVE] }, t = T[e.tipo] || T.otro, dura = e.hora && e.fin ? (cuando_(e.fecha, e.fin) - cuando_(e.fecha, e.hora)) / 60000 : 0, breve = t === T.otro && dura > 0 && dura <= 20;
+  try { x.setColor(t[1]); x.removeAllReminders(); (breve ? [5] : e.hora ? t[0] : e.tipo === 'examen' ? [240] : []).forEach(function (m) { x.addPopupReminder(m); }); } catch (err) { console.warn('avisos', err); }
+}
+function borrarCopia_(cal, x) {
+  try { const v = cal && (x.serie ? cal.getEventSeriesById(x.evento) : cal.getEventById(x.evento)); if (v) { if (x.serie) v.deleteEventSeries(); else v.deleteEvent(); } }
+  catch (e) { console.warn('ya no estaba', e); } // borrado a mano en Google
 }
 
 // ---------- copia legible en Sesiones y Series ----------
 function f_(t) { return t ? Utilities.formatDate(new Date(t), TZ, 'yyyy-MM-dd HH:mm') : ''; }
 function v_(x) { return x == null ? '' : x; }
 function e1_(kg, r) { return kg * (1 + r / 30); }
+function ids_(h) { const n = h.getLastRow(); return n > 1 ? h.getRange(2, 1, n - 1, 1).getDisplayValues().map(function (r) { return r[0]; }) : []; }
+/** Quita las filas de una sesión, de abajo arriba y por bloques. */
+function quitarFilas_(h, id) {
+  const ids = ids_(h); let i = ids.length - 1;
+  while (i >= 0) {
+    if (ids[i] !== id) { i--; continue; }
+    let j = i; while (j - 1 >= 0 && ids[j - 1] === id) j--;
+    h.deleteRows(j + 2, i - j + 1); i = j - 1;
+  }
+}
+/** Un entreno borrado en la app tampoco debe contar en lo que lee Claude. */
+function quitarEspejo_(id) { ['Sesiones', 'Series'].forEach(function (n) { const h = ss_().getSheetByName(n); if (h) quitarFilas_(h, id); }); }
 function espejoSesion_(id, s) {
-  const ss = ss_(), c = s.checkin || {};
-  const rest = {}; Object.keys(s).forEach(function (k) { if (['analysis', 'preguntas', 'respuestas', 'fitbit', 'backedUp'].indexOf(k) < 0) rest[k] = s[k]; });
+  const ss = ss_(), c = s.checkin || {}, rest = {};
+  Object.keys(s).forEach(function (k) { if (['analysis', 'preguntas', 'respuestas', 'fitbit', 'backedUp'].indexOf(k) < 0) rest[k] = s[k]; });
   const qa = (s.preguntas || []).map(function (q, i) { return 'P: ' + q + '\nR: ' + ((s.respuestas || [])[i] || ''); }).join('\n');
   const ses = [id, v_(s.type), f_(s.startedAt), f_(s.endedAt), s.endedAt ? Math.round((s.endedAt - s.startedAt) / 60000) : '', v_(s.status), s.source || 'app',
     v_(c.caf), v_(c.cafTipo), v_(c.cafMg), v_(c.cafHora), v_(c.energy), '', (c.pains || []).join(', '), v_(s.notes), f_(s.analyzedAt),
     ((qa ? qa + '\n\n' : '') + (s.analysis || '')).slice(0, 49000), JSON.stringify(rest).slice(0, 49000)];
   const hs = ss.getSheetByName('Sesiones');
-  if (hs) {
-    const n = hs.getLastRow(); const ids = n > 1 ? hs.getRange(2, 1, n - 1, 1).getDisplayValues().map(function (r) { return r[0]; }) : [];
-    const i = ids.indexOf(id); const row = i >= 0 ? i + 2 : n + 1;
-    const rg = hs.getRange(row, 1, 1, ses.length); rg.setNumberFormat('@'); rg.setValues([ses]);
-  }
+  if (hs) { const ids = ids_(hs), i = ids.indexOf(id), fila = i >= 0 ? i + 2 : hs.getLastRow() + 1; hueco_(hs, fila, ses.length); hs.getRange(fila, 1, 1, ses.length).setNumberFormat('@').setValues([ses]); }
   const hr = ss.getSheetByName('Series'); if (!hr) return;
-  const day = Utilities.formatDate(new Date(s.startedAt), TZ, 'yyyy-MM-dd');
-  const series = [];
+  const day = diaDe_(s.startedAt), series = [];
   (s.exercises || []).forEach(function (e, i) {
     (e.sets || []).forEach(function (st, j) {
       const t = st.tags || {};
@@ -209,30 +298,14 @@ function espejoSesion_(id, s) {
         t.drop ? v_(t.drop.kg) : '', t.drop ? v_(t.drop.reps) : '', +st.reps > 0 && +st.reps <= 12 ? Math.round(e1_(+st.kg, +st.reps) * 10) / 10 : '']);
     });
   });
-  const n = hr.getLastRow();
-  if (n > 1) {
-    const ids = hr.getRange(2, 1, n - 1, 1).getDisplayValues().map(function (r) { return r[0]; });
-    // borra las filas de esta sesión, de abajo arriba y por bloques
-    let i = ids.length - 1;
-    while (i >= 0) {
-      if (ids[i] !== id) { i--; continue; }
-      let j = i; while (j - 1 >= 0 && ids[j - 1] === id) j--;
-      hr.deleteRows(j + 2, i - j + 1); i = j - 1;
-    }
-  }
-  if (series.length) hr.getRange(hr.getLastRow() + 1, 1, series.length, series[0].length).setValues(series);
+  quitarFilas_(hr, id);
+  if (series.length) { const n = hr.getLastRow(); hueco_(hr, n + series.length, series[0].length); hr.getRange(n + 1, 1, series.length, series[0].length).setValues(series); }
 }
 
-// =====================================================================
-// NUTRICIÓN Y HÁBITOS (preparado, aún sin pantalla en la app)
+// ---------- nutrición y hábitos (aún sin pantalla en la app) ----------
 // Comidas: las escribe Claude a partir de una foto del plato o de la etiqueta.
 // Habitos: diario tipo WHOOP (alcohol, pantallas, estrés…), sí/no o número.
-// Impactos: asociación entre lo que haces un día y el sueño/recuperación de esa noche.
-// =====================================================================
-const COM = 'Comidas';   // fecha | hora | tipo | descripcion | gramos | kcal | prot_g | carb_g | grasa_g | fuente | confianza | sin_gluten | notas
-const HAB = 'Habitos';   // fecha | habito | valor | notas
-const IMP = 'Impactos';
-const COM_CAB = ['fecha', 'hora', 'tipo', 'descripcion', 'gramos', 'kcal', 'prot_g', 'carb_g', 'grasa_g', 'fuente', 'confianza', 'sin_gluten', 'notas'];
+// Impactos: asociación entre lo que haces un día y el sueño y la recuperación de esa noche.
 
 function tabla_(nombre) {
   const h = ss_().getSheetByName(nombre); if (!h || h.getLastRow() < 2) return [];
@@ -273,7 +346,7 @@ function var_(a) { const m = media_(a); return a.reduce(function (s, x) { return
  */
 function impactos_() {
   const diario = {}; tabla_('Diario').forEach(function (r) { diario[r.fecha] = r; });
-  const docs = all_(); const dias = {};
+  const docs = todo_(); const dias = {};
   const f = function (d) { return dias[d] || (dias[d] = {}); };
   // comidas: lo comido antes de las 04:00 cuenta para el día anterior
   tabla_(COM).forEach(function (c) {
@@ -340,9 +413,9 @@ function impactos_() {
       filas.push([ahora, nom, res, si.length, no.length, r1(ms), r1(mn), r1(dif), r1(lo), r1(hi), lo > 0 || hi < 0 ? 'diferencia probable (asociación, no causa)' : 'sin señal clara']);
     });
   });
-  const h = hoja_(IMP, ['actualizado', 'conducta', 'resultado', 'n_si', 'n_no', 'media_si', 'media_no', 'diferencia', 'ic95_bajo', 'ic95_alto', 'lectura']);
+  const h = hoja_(IMP, IMP_CAB);
   if (h.getLastRow() > 1) h.getRange(2, 1, h.getLastRow() - 1, 11).clearContent();
-  if (filas.length) h.getRange(2, 1, filas.length, 11).setValues(filas);
+  if (filas.length) { hueco_(h, 1 + filas.length); h.getRange(2, 1, filas.length, 11).setValues(filas); }
   return filas;
 }
 

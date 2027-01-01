@@ -1,0 +1,4 @@
+movil/salida/
+tests/movil/fallos/
+node_modules/
+__pycache__/

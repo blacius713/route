@@ -1,0 +1,15 @@
+/* Route · ajustes. */
+.aj-ver .disp{font-size:30px;line-height:1.1}.aj-ver .disp.num{font-size:20px}
+.aj-pal{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;justify-items:center}
+.aj-pal>*{width:52px;height:52px;border-radius:50%;padding:5px;border:2px solid transparent;transition:border-color .15s,box-shadow .15s,transform .2s var(--ease)}
+.aj-pal>*:active{transform:scale(.92)}
+.aj-pal i{display:block;width:100%;height:100%;border-radius:50%;background:var(--c)}
+.aj-pal .on{border-color:var(--b);box-shadow:0 0 12px var(--s)}
+.aj-pal .otro{position:relative;overflow:hidden;display:grid;place-items:center;border:2px dashed var(--line2);color:var(--muted)}
+.aj-pal .otro input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.aj-pal .otro:focus-within{outline:2px solid var(--core);outline-offset:2px}
+.aj-let{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.aj-dias{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;padding:2px 0 8px}
+.aj-dias .seg{padding:0}
+.aj-arch{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.fila-b:focus-within{outline:2px solid var(--core);outline-offset:-2px}

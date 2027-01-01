@@ -1,0 +1,25 @@
+# Construye la app «Route Bloqueo». Se lanza a mano: pestaña Actions → Route Bloqueo → Run workflow. El APK queda en «Artifacts».
+name: Route Bloqueo
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Construir
+        env:
+          # Opcional. Con esta clave (el archivo, en base64) cada versión nueva se instala encima de la anterior; sin ella hay que desinstalar antes.
+          CLAVE_BASE64: ${{ secrets.CLAVE_FIRMA }}
+        run: |
+          if [ -n "$CLAVE_BASE64" ]; then printf '%s' "$CLAVE_BASE64" | base64 -d > "$RUNNER_TEMP/clave.keystore"; export CLAVE_FIRMA="$RUNNER_TEMP/clave.keystore"; fi
+          node movil/construir.mjs "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: route-bloqueo
+          path: movil/salida/route-bloqueo.apk

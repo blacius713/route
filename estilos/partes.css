@@ -1,0 +1,79 @@
+/* Route · piezas propias de cada pantalla. */
+.arrancando{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;color:var(--muted);font-size:14px}
+.arrancando img{border-radius:22px}
+.arrancando b{color:var(--text);font-size:18px}
+.arrancando small{color:var(--dim);overflow-wrap:anywhere}
+
+/* ---------- la planta ---------- */
+.pantalla.inicio{gap:0;padding-left:0;padding-right:0;padding-top:calc(6px + var(--sat));padding-bottom:calc(12px + var(--sab))}
+body.hay-mini .pantalla.inicio{padding-bottom:calc(12px + var(--sab))}
+.ini-cab{display:flex;align-items:center;gap:4px;padding:0 8px 0 18px;min-height:48px}
+.ini-cab h1{flex:1;font:700 19px/1.2 var(--fd);letter-spacing:-.01em}
+.ini-cielo{position:relative;width:100%;display:block}
+.cielo-d{display:block;margin:0 auto;overflow:visible}
+.ini-cielo-t{position:absolute;left:58px;right:58px;bottom:14px;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;font-size:13px;color:var(--muted);line-height:1.35}
+.ini-cielo-t b{max-width:100%;font-size:16px;font-weight:600;color:var(--text)}
+.ini-planta{position:relative;margin-top:6px;flex-shrink:0}
+.ini-zona{position:absolute;left:0;right:0;z-index:1}
+.ini-filas{position:absolute;left:0;right:0;z-index:2;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none}
+.ini-filas>*{pointer-events:none}
+.ini-filas button,.ini-filas a{pointer-events:auto}
+.ini-fila{display:grid;grid-template-columns:calc(50% - 36px) calc(50% - 36px);justify-content:space-between;padding:0 14px;align-items:center}
+.ini-fila.p-tronco{align-items:start}
+.ini-fila.p-raices{position:relative}
+@media (max-width:385px){.ini-fila{grid-template-columns:calc(50% - 28px) calc(50% - 26px);padding:0 12px}.ini-bot .btn-parte .ic{display:none}.ini-bot,.ini-par{gap:6px}}
+@media (max-width:345px){.ini-fila{grid-template-columns:calc(50% - 22px) calc(50% - 22px);padding:0 10px}.ini-cab h1{font-size:17px}.ini-cielo-t{left:44px;right:44px;bottom:12px;gap:0;font-size:12px}.ini-cielo-t b{font-size:14.5px}.ini-bot .btn-parte{padding:0 9px}.ini-txt{font-size:12.5px}.ini-pie .btn,.ini-pie button{font-size:14px}}
+.ini-nom{display:flex;flex-direction:column;gap:2px;padding:4px 0;min-height:52px;justify-content:center}
+.ini-nom .disp{font-size:20px;line-height:1.15;color:var(--core)}
+.ini-txt{font-size:13px;line-height:1.4;color:var(--soft)}
+.ini-txt b{font-weight:600;color:var(--text)}
+.ini-bot{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.ini-par{display:flex;gap:8px}
+.btn-parte{min-height:44px;border-radius:14px;padding:0 13px;font-size:14px;gap:6px;border:1.5px solid var(--a45);background:var(--a12);color:var(--text)}
+.btn-parte .ic{color:var(--core)}
+.btn-parte.on{background:var(--acc);border-color:var(--acc);color:var(--sobre);box-shadow:0 0 calc(12px*var(--k)) var(--a45)}
+.btn-parte.on .ic{color:inherit}
+.toca .btn-parte{background:var(--acc);border-color:var(--acc);color:var(--sobre);font-weight:700;box-shadow:0 0 calc(12px*var(--k)) var(--a45)}
+.toca .btn-parte .ic{color:inherit}
+.globo.punto-solo{min-width:10px;width:10px;height:10px;padding:0;top:-3px;right:-3px;border:2px solid var(--bg);box-sizing:content-box}
+.ini-pie{display:flex;gap:8px;margin:8px 16px 0;position:relative;z-index:2}
+.captura.rep{flex:0 0 auto;gap:8px;padding:0 14px;border-color:var(--a45);background:var(--a12);color:var(--text);font-weight:600;font-size:14px}
+.captura.rep .ic{color:var(--core)}
+.captura{flex:1;display:flex;align-items:center;gap:10px;min-height:52px;border-radius:18px;border:1px solid var(--line2);background:var(--card);color:var(--muted);padding:0 16px;font-size:15px}
+.captura .ic{color:var(--text)}
+.luz-e{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:40px;min-height:44px;padding:0 6px;font-size:13px;font-weight:600;color:var(--soft)}
+span.luz-e{min-width:0;min-height:0;padding:0}
+.luz-e i{width:9px;height:9px;border-radius:50%;background:#3DD68C}
+.luz-e.med i{background:#FFB020}
+.luz-e.mal i{background:#FF5D5D;box-shadow:0 0 8px rgba(255,93,93,.7)}
+
+/* la planta: tres capas pintadas (atrás, base y delante) y una pequeña que se anima */
+.ini-dib{position:absolute;inset:0;pointer-events:none;overflow-x:clip}
+.pl{position:absolute;inset:0}
+.pl-c{position:absolute;left:0;display:block;max-width:none}
+.pl .atras,.pl .delante{transform-origin:50% var(--pie)}
+body:not(.sin-fondo) .pl .atras{animation:mece 9s ease-in-out infinite alternate}
+body:not(.sin-fondo) .pl .delante{animation:mece 7.4s ease-in-out -2.6s infinite alternate}
+@keyframes mece{from{transform:rotate(-.55deg)}to{transform:rotate(.6deg)}}
+@property --crece{syntax:'<percentage>';inherits:false;initial-value:140%}
+.pl.brota{-webkit-mask-image:radial-gradient(ellipse 100% 78% at 50% 63%,#000 calc(var(--crece) - 34%),transparent var(--crece));mask-image:radial-gradient(ellipse 100% 78% at 50% 63%,#000 calc(var(--crece) - 34%),transparent var(--crece));animation:nace 1.5s cubic-bezier(.3,.1,.3,1) both}
+@keyframes nace{from{--crece:0%}to{--crece:140%}}
+.pl.relevo{animation:relevo .8s ease both}
+@keyframes relevo{from{opacity:0}to{opacity:1}}
+@keyframes respira{50%{opacity:.72}}
+
+/* ---------- barrita de lo que está en marcha ---------- */
+#mini{position:fixed;left:0;right:0;bottom:calc(12px + var(--sab));z-index:30;display:flex;gap:8px;justify-content:center;padding:0 16px;max-width:480px;margin:0 auto;pointer-events:none}
+.mini{pointer-events:auto;flex:1;min-width:0;display:flex;align-items:center;gap:10px;min-height:54px;padding:0 16px;border-radius:18px;background:#141414;border:1.5px solid var(--a60);box-shadow:0 8px 28px rgba(0,0,0,.6),0 0 calc(12px*var(--k)) var(--a18);font-size:14px;font-weight:600}
+.mini .ic,.mini b{color:var(--core)}
+body.con-hoja #mini{display:none}
+
+/* ---------- apuntar ---------- */
+.apunta .seg{flex-direction:row;gap:7px}
+.chip.otra{position:relative;overflow:hidden}
+.chip.otra input{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+.chip.otra input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+.chip.otra:focus-within{outline:2px solid var(--core);outline-offset:2px}
+.tira{overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:2px 16px;flex-shrink:0}
+.tira::-webkit-scrollbar{display:none}
+.tira>*{flex-shrink:0}
