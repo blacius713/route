@@ -19,7 +19,7 @@ export function ocurrencias(agenda, desde, hasta) {
       if (!ocurre(e, k)) { if (!e.rep && k > (e.hasta || e.fecha)) break; continue; }
       const a = minDe(e.hora), b = minDe(e.fin);
       const ini = aMs(k, e.hora || '00:00'); let fin = a == null ? aMs(k, '23:59') : b == null ? ini + 3600000 : aMs(k, e.fin); if (a != null && b != null && b <= a) fin = aMs(sumarDias(k, 1), e.fin);
-      out.push({ id, clave: id + '@' + k, dia: k, ini, fin, todoDia: a == null, hora: e.hora || '', horaFin: a == null ? '' : e.fin || horaDe(a + 60), titulo: e.titulo, tipo: TIPOS_AGENDA[e.tipo] ? e.tipo : 'otro', rama: e.rama || null, lugar: e.lugar || '', nota: e.nota || '', rep: !!e.rep, plan: e.plan || null, origen: 'route' });
+      out.push({ id, clave: id + '@' + k, dia: k, ini, fin, todoDia: a == null, hora: e.hora || '', horaFin: a == null ? '' : e.fin || horaDe(a + 60), titulo: e.titulo, tipo: TIPOS_AGENDA[e.tipo] ? e.tipo : 'otro', rama: e.rama || null, lugar: e.lugar || '', nota: e.nota || '', rep: !!e.rep, plan: e.plan || null, av: e.av, origen: 'route' });
     }
   }
   return out;

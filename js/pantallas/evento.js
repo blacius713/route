@@ -3,11 +3,14 @@ import { acciones, entradas, envios } from '../nucleo/pintar.js';
 import { esc, clave, sumarDias, diaSemana, minDe, horaDe, diaTxt, DIA1, DIAS } from '../nucleo/util.js';
 import { TIPOS, TIPOS_AGENDA } from '../nucleo/config.js';
 import { ic } from '../nucleo/iconos.js';
-import { hoja, rehoja, cerrarHoja, aviso, interruptor, segmentos } from '../nucleo/ui.js';
+import { hoja, rehoja, cerrarHoja, aviso, interruptor, segmentos, vibrar } from '../nucleo/ui.js';
 import { ponerHoy } from '../nucleo/memoria.js';
 import * as D from '../datos.js';
 import * as Hoja from '../motor/hoja.js';
 import { enlaceGoogle } from '../logica/agenda.js';
+import { ANTES, ANTES_DIA, avisosDe } from '../logica/avisos.js';
+import { situacion } from '../motor/avisos.js';
+import { notaAviso, trasGuardar } from './avisos.js';
 import { elegirRamaHtml } from './tareas.js';
 
 let s = null; // {id, dia, titulo, tipo, fecha, hora, fin, hasta, rep, rama, lugar, nota, plan}
@@ -32,16 +35,18 @@ function cuerpo() {
     : `<div class="fila" style="padding:4px 0 10px"><label class="nota grow" for="ev-h">De</label><input class="campo hora" id="ev-h" type="time" value="${s.hora}" data-c="ev-hora"><label class="nota" for="ev-h2">a</label><input class="campo hora" id="ev-h2" type="time" value="${s.fin}" data-c="ev-campo" data-k="fin"></div>`}
     ${interruptor('ev-rep', !!r, 'Se repite', r ? '' : 'Clases, entrenos fijos, reuniones de cada semana')}
     ${r ? `<div class="col g12" style="padding:4px 0 10px"><div class="siete" role="group" aria-label="Días">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<button type="button" class="dia-c ${r.dias.includes(d) ? 'on' : ''}" aria-pressed="${r.dias.includes(d)}" aria-label="${DIAS[d]}" data-a="ev-dsem" data-d="${d}">${DIA1[d]}</button>`).join('')}</div>${segmentos('ev-cada', [['1', 'Cada semana'], ['2', 'Una sí y otra no']], String(r.cada || 1))}<div class="fila"><label class="nota grow" for="ev-rh">Hasta (si se acaba)</label><input class="campo hora" id="ev-rh" type="date" min="${s.fecha}" value="${r.hasta || ''}" data-c="ev-rhasta"></div></div>` : ''}</div>
+    <div class="col av-antes" style="gap:10px"><h3 class="etiq">Avísame</h3><div class="fila envuelve" style="gap:8px" role="group" aria-label="Cuándo avisar">${opciones().map(([v, n]) => { const si = avisosDe(s).includes(v); return `<button type="button" class="chip ${si ? 'on' : ''}" aria-pressed="${si}" data-a="ev-av" data-v="${v}">${n}</button>`; }).join('')}</div>${suena() && !copia() ? notaAviso(' Para asegurarte, ponlo también en Google Calendar.') : ''}</div>
     ${s.tipo !== 'entreno' ? elegirRamaHtml('ev-rama', s.rama) : ''}
     ${s.mas ? `<input class="campo" data-e="ev-campo" data-k="lugar" value="${esc(s.lugar || '')}" placeholder="Dónde" aria-label="Lugar" autocomplete="off"><textarea class="campo" rows="2" data-e="ev-campo" data-k="nota" placeholder="Nota" aria-label="Nota">${esc(s.nota || '')}</textarea>` : '<button type="button" class="btn-llano" data-a="ev-mas">Añadir lugar o nota</button>'}
     <button class="btn btn-acc" type="submit">Guardar</button>
-    ${nuevo ? '' : `${s.tipo === 'examen' ? `<button type="button" class="btn btn-peq" data-a="ev-planear">${ic('repetir', 17)}Planear el estudio hasta ese día</button>` : ''}<div class="dos">${copia() ? '<span></span>' : `<a class="btn btn-peq" href="${esc(enlaceGoogle(limpio()))}" target="_blank" rel="noopener">${ic('campana', 17)}Que me avise</a>`}<button type="button" class="btn btn-peq btn-mal" data-a="ev-borrar">${ic('basura', 17)}Borrar</button></div><p class="pista">${copia() ? 'Se copia solo en el calendario «Route» de tu Google, que es quien te avisa.' : '«Que me avise» lo abre ya escrito en Google Calendar, que es quien puede avisarte con el móvil bloqueado.'}</p>`}</form>`;
+    ${nuevo ? '' : `${s.tipo === 'examen' ? `<button type="button" class="btn btn-peq" data-a="ev-planear">${ic('repetir', 17)}Planear el estudio hasta ese día</button>` : ''}<div class="dos">${copia() ? '<span></span>' : `<a class="btn btn-peq" href="${esc(enlaceGoogle(limpio()))}" target="_blank" rel="noopener">${ic('calendario', 17)}A Google</a>`}<button type="button" class="btn btn-peq btn-mal" data-a="ev-borrar">${ic('basura', 17)}Borrar</button></div><p class="pista">${copia() ? 'Se copia solo en el calendario «Route» de tu Google.' : '«A Google» lo abre ya escrito en Google Calendar: con eso te avisa aunque Route esté cerrada.'}</p>`}</form>`;
 }
+const opciones = () => (s.hora ? ANTES : ANTES_DIA), suena = () => avisosDe(s).some((v) => opciones().some(([k]) => k === v));
 const copia = () => Hoja.hayGoogle() && D.ajustes().copiaGoogle;
 const limpio = () => {
   const o = { titulo: s.titulo.trim() || (s.tipo === 'entreno' ? 'Entreno' + (s.plan ? ' de ' + TIPOS[s.plan].toLowerCase() : '') : TIPOS_AGENDA[s.tipo].nombre), tipo: s.tipo, fecha: s.fecha, hora: s.hora || '', fin: s.hora ? s.fin || horaDe(minDe(s.hora) + 60) : '' };
   if (!s.hora && !s.rep && s.hasta && s.hasta > s.fecha) o.hasta = s.hasta; if (s.rep && s.rep.dias.length) { o.rep = { dias: s.rep.dias, cada: s.rep.cada || 1 }; if (s.rep.hasta) o.rep.hasta = s.rep.hasta; if (s.menos) o.menos = s.menos; }
-  if (s.rama && s.tipo !== 'entreno') o.rama = s.rama; if (s.lugar) o.lugar = s.lugar; if (s.nota) o.nota = s.nota; if (s.tipo === 'entreno' && s.plan) o.plan = s.plan; return o;
+  if (s.rama && s.tipo !== 'entreno') o.rama = s.rama; if (s.lugar) o.lugar = s.lugar; if (s.nota) o.nota = s.nota; if (s.tipo === 'entreno' && s.plan) o.plan = s.plan; if (Array.isArray(s.av)) o.av = s.av.map(String).filter((v) => opciones().some(([k]) => k === v)); return o;
 };
 const re = () => rehoja(cuerpo());
 
@@ -56,13 +61,14 @@ acciones['ev-rep'] = () => { s.rep = s.rep ? null : { dias: [diaSemana(s.fecha)]
 acciones['ev-dsem'] = (el) => { const d = +el.dataset.d, l = s.rep.dias; s.rep.dias = l.includes(d) ? l.filter((x) => x !== d) : [...l, d]; re(); };
 acciones['ev-cada'] = (el) => { s.rep.cada = +el.dataset.v; re(); };
 entradas['ev-rhasta'] = (el) => { s.rep.hasta = el.value || ''; re(); };
+acciones['ev-av'] = (el) => { const v = el.dataset.v, l = avisosDe(s); s.av = l.includes(v) ? l.filter((x) => x !== v) : [...l, v]; vibrar(6); re(); };
 acciones['ev-mas'] = () => { s.mas = true; re(); };
 
 envios.evento = async () => {
   const e = limpio(); if (s.rep && !s.rep.dias.length) { aviso('Elige algún día de la semana.'); return; }
   if (e.rep && !e.rep.dias.includes(diaSemana(e.fecha))) while (!e.rep.dias.includes(diaSemana(e.fecha))) e.fecha = sumarDias(e.fecha, 1); // el primero de verdad
-  D.guardarEvento(s.id, e); if (!s.id) ponerHoy('calDia', e.fecha); const nuevo = !s.id, avisa = nuevo && e.hora && !copia(); await cerrarHoja();
-  aviso(nuevo ? 'En el calendario: ' + diaTxt(e.fecha) + (e.hora ? ' a las ' + e.hora : '') + '.' : 'Cambiado.', avisa ? { boton: 'Que me avise', alPulsar: () => window.open(enlaceGoogle(e), '_blank', 'noopener') } : {}); // sin la copia en Google, Route no puede avisar con el móvil bloqueado
+  D.guardarEvento(s.id, e); if (!s.id) ponerHoy('calDia', e.fecha); const nuevo = !s.id, pide = trasGuardar(suena()), avisa = nuevo && e.hora && suena() && !copia() && situacion() !== 'total'; await cerrarHoja();
+  aviso(nuevo ? 'En el calendario: ' + diaTxt(e.fecha) + (e.hora ? ' a las ' + e.hora : '') + '.' : 'Cambiado.', pide || (avisa ? { boton: 'A Google', alPulsar: () => window.open(enlaceGoogle(e), '_blank', 'noopener') } : {})); // sin la parte de Google, Route no puede avisar con la app cerrada
 };
 /** Desde un examen: sesiones de estudio que se repiten hasta la víspera. */
 acciones['ev-planear'] = () => {

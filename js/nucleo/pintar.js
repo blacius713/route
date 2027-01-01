@@ -2,6 +2,7 @@
 // así no se pierde lo que estás escribiendo, ni el scroll, ni se reinician las animaciones.
 import * as nav from './nav.js';
 import { esc } from './util.js';
+import { entrar, foto, recoloca, resbala, quitado, cambiado } from './movimiento.js';
 
 export const pantallas = {}; // ruta -> { parte, html(p), tic?(), alEntrar?(p), alSalir?() }
 export const acciones = {};  // data-a="nombre" en un botón
@@ -13,30 +14,31 @@ export const vigia = { desvio: null };
 const marca = (n) => (n.nodeType === 1 ? n.id || n.getAttribute('data-clave') || '' : '');
 const pareja = (a, b) => a.nodeType === b.nodeType && a.nodeName === b.nodeName && marca(a) === marca(b);
 
-/** Deja los hijos de `de` como los de `a`, tocando lo mínimo. */
-export function morf(de, a) {
+/** Deja los hijos de `de` como los de `a`, tocando lo mínimo. `o` es la foto de antes: ahí se apunta lo que se quita y los números que cambian, para moverlos después. */
+export function morf(de, a, o = null) {
+  const quita = (x) => { quitado(o, x, de); de.removeChild(x); };
   const siguen = new Set(); for (let x = a.firstChild; x; x = x.nextSibling) if (marca(x)) siguen.add(x.nodeName + marca(x));
   let v = de.firstChild, n = a.firstChild;
   while (n) {
     const sig = n.nextSibling;
     // lo que tenía nombre y ya no está se quita antes de emparejar: si no, lo de detrás se cambiaría por copias nuevas
-    while (v && marca(v) && !siguen.has(v.nodeName + marca(v))) { const s = v.nextSibling; de.removeChild(v); v = s; }
-    if (v && pareja(v, n)) { ajustar(v, n); v = v.nextSibling; } else {
+    while (v && marca(v) && !siguen.has(v.nodeName + marca(v))) { const s = v.nextSibling; quita(v); v = s; }
+    if (v && pareja(v, n)) { ajustar(v, n, o); v = v.nextSibling; } else {
       let otro = null; if (marca(n)) for (let x = v; x; x = x.nextSibling) if (pareja(x, n)) { otro = x; break; }
-      if (otro) { de.insertBefore(otro, v); ajustar(otro, n); } else de.insertBefore(n, v);
+      if (otro) { de.insertBefore(otro, v); ajustar(otro, n, o); } else de.insertBefore(n, v);
     }
     n = sig;
   }
-  while (v) { const s = v.nextSibling; de.removeChild(v); v = s; }
+  while (v) { const s = v.nextSibling; quita(v); v = s; }
 }
-function ajustar(v, n) {
-  if (v.nodeType !== 1) { if (v.nodeValue !== n.nodeValue) v.nodeValue = n.nodeValue; return; }
+function ajustar(v, n, o) {
+  if (v.nodeType !== 1) { if (v.nodeValue !== n.nodeValue) { cambiado(o, v.parentNode, v.nodeValue, n.nodeValue); v.nodeValue = n.nodeValue; } return; }
   const fijo = v.getAttribute('data-fijo'); if (fijo !== null && fijo === n.getAttribute('data-fijo')) return; // lo lleva su propio código
   for (const at of [...v.attributes]) if (!n.hasAttribute(at.name) && !(v.nodeName === 'DETAILS' && at.name === 'open')) v.removeAttribute(at.name);
   for (const at of n.attributes) if (v.getAttribute(at.name) !== at.value) v.setAttribute(at.name, at.value);
   if (v.nodeName === 'TEXTAREA') { if (v !== document.activeElement && v.value !== n.textContent) v.value = n.textContent; return; }
-  if (v.nodeName === 'INPUT') { if (v !== document.activeElement) { const q = n.getAttribute('value') || ''; if (v.type !== 'checkbox' && v.value !== q) v.value = q; } return; }
-  morf(v, n);
+  if (v.nodeName === 'INPUT') { if (v !== document.activeElement) { const q = n.getAttribute('value') || ''; if (v.type !== 'checkbox' && v.value !== q) { cambiado(o, v, v.value, q); v.value = q; } } return; }
+  morf(v, n, o);
   if (v.nodeName === 'SELECT') { const o = n.querySelector('option[selected]'); if (o && v !== document.activeElement) v.value = o.getAttribute('value') ?? o.textContent; }
 }
 
@@ -53,10 +55,10 @@ export function pintar(modo = 'igual') {
   const cambia = !ultima || ultima.id !== id; const raiz = document.getElementById('app');
   if (cambia && ultima && ultima.pan.alSalir) ultima.pan.alSalir();
   document.body.className = document.body.className.replace(/\bp-\w+/g, '').trim() + ' p-' + (pan.parte || 'tronco'); document.body.dataset.ruta = ruta;
-  const t = document.createElement('template'); t.innerHTML = `<div class="pantalla ${pan.clase || ''}" data-clave="${esc(id)}">${html}</div>`;
-  if (cambia) { const nueva = t.content.firstElementChild; nueva.classList.add(modo === 'atras' ? 'entra-atras' : 'entra'); raiz.replaceChildren(nueva); scrollTo(0, modo === 'adelante' ? 0 : y); } else {
-    const v = raiz.firstElementChild, n = t.content.firstElementChild; morf(v, n);
-  }
+  const t = document.createElement('template'); t.innerHTML = `<div class="pantalla p-${pan.parte || 'tronco'} ${pan.clase || ''}" data-clave="${esc(id)}">${html}</div>`;
+  const n = t.content.firstElementChild; if (cambia) entrar(raiz, n, modo, id, modo === 'adelante' ? 0 : y); else {
+    const v = raiz.firstElementChild, o = foto(v); if (v.className !== n.className) v.className = n.className; morf(v, n, o); recoloca(o);
+  } resbala(raiz.firstElementChild);
   ultima = { id, pan, p };
   extra(ruta, cambia); if (pan.tic) pan.tic(); if (cambia && pan.alEntrar) pan.alEntrar(p);
 }

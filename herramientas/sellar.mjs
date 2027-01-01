@@ -10,14 +10,14 @@ const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 const andar = (d) => readdirSync(join(RAIZ, d)).flatMap((n) => { const p = join(d, n); return statSync(join(RAIZ, p)).isDirectory() ? andar(p) : [relative(RAIZ, join(RAIZ, p)).split(sep).join('/')]; });
 const lee = (f) => readFileSync(join(RAIZ, f), 'utf8').replace(/\r\n/g, '\n');
 const DEJA = new Set(['js/demo.js']); // la demostración no hace falta sin conexión
-const APARTE = new Set(['js/guardia.js', 'js/arranque.js', 'js/dibujo/obrero.js', 'js/dibujo/pintor.js', 'js/dibujo/follaje.js']); // los dos primeros ya los carga la página, y los otros el hilo que pinta la planta
+const APARTE = new Set(['js/guardia.js', 'js/arranque.js', ...['obrero', 'pintores', 'pintor', 'follaje', 'botanica', 'piezas', 'materia', 'taller'].map((n) => `js/dibujo/${n}.js`)]); // los dos primeros ya los carga la página, y los otros el hilo que pinta
 
 /** Lo que debería haber en los dos archivos. */
 export function sello() {
   const mod = andar('js').filter((f) => !DEJA.has(f)).sort(), otros = [...andar('estilos'), ...andar('atajos'), 'manifest.webmanifest', 'privacidad.html', ...readdirSync(RAIZ).filter((f) => /\.png$/.test(f))].sort();
   const pre = mod.filter((f) => !APARTE.has(f)).map((f) => `<link rel="modulepreload" href="${f}">`).join('\n');
   const index = lee('index.html').replace(/<!-- precarga -->[\s\S]*?<!-- fin de la precarga -->/, `<!-- precarga -->\n${pre}\n<!-- fin de la precarga -->`);
-  const h = createHash('sha256').update(index); for (const f of [...mod, ...otros]) h.update(f).update(/\.png$/.test(f) ? readFileSync(join(RAIZ, f)) : lee(f)); const base = lee('sw.js').replace(/const V = '[^']*';/, "const V = '';").replace(/const ARCHIVOS = \[[\s\S]*?\];/, 'const ARCHIVOS = [];'); h.update(base);
+  const h = createHash('sha256').update(index); for (const f of [...mod, ...otros]) h.update(f).update(/\.(png|webp)$/.test(f) ? readFileSync(join(RAIZ, f)) : lee(f)); const base = lee('sw.js').replace(/const V = '[^']*';/, "const V = '';").replace(/const ARCHIVOS = \[[\s\S]*?\];/, 'const ARCHIVOS = [];'); h.update(base);
   const sw = base.replace("const V = '';", `const V = 'route-v5-${h.digest('hex').slice(0, 10)}';`).replace('const ARCHIVOS = [];', 'const ARCHIVOS = [\n' + ['./', ...mod, ...otros].map((f) => `  '${f}',`).join('\n') + '\n];');
   return { 'index.html': index, 'sw.js': sw };
 }

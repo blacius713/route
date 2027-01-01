@@ -38,7 +38,7 @@ pantallas.resumen = {
   parte: 'tronco', padre: 'tronco',
   html(p) {
     const s = D.sesion(p.id); if (!s) return D.hayDatos() ? { ir: 'historial' } : cabecera('Entreno') + cargando('Abriendo el entreno', 'Traigo tus datos de la hoja.'); if (abierto !== s.id) { abierto = s.id; verPunto = null; }
-    return `${cabecera(D.tipoTxt(s.type), fechaLarga(s.startedAt) + ' · ' + D.rangoHoras(s), { derecha: `<button class="btn-ic" data-a="res-menu" data-id="${esc(s.id)}" aria-label="Más opciones">${ic('puntos')}</button>` })}
+    return `${cabecera(D.tipoTxt(s.type), `${fechaLarga(s.startedAt)} · <span style="white-space:nowrap">${D.rangoHoras(s)}</span>`, { derecha: `<button class="btn-ic" data-a="res-menu" data-id="${esc(s.id)}" aria-label="Más opciones">${ic('puntos')}</button>` })}
     <div class="tres"><div class="dato"><span class="etiq">Duración</span><b>${s.endedAt ? durTxt(s.endedAt - s.startedAt) : '–'}</b></div><div class="dato"><span class="etiq">Series</span><b>${E.contarSeries(s)}</b></div><div class="dato"><span class="etiq">Kilos movidos</span><b>${num(suma(s.exercises, (e) => E.medida(e, 'vol') || 0), 0)}</b></div></div>
     ${s.analysis ? `<section class="tarjeta luz"><h2 class="f16 s6">El análisis de Claude</h2><div class="analisis">${aHtml(s.analysis)}</div><button class="btn btn-peq" data-a="res-preguntar" data-id="${esc(s.id)}">${ic('duda', 18)}Preguntar sobre esto</button></section>` : `<button class="fila-b luz" data-a="ir" data-ruta="analizar" data-id="${esc(s.id)}">${ic('pulso', 22)}<span class="grow f15 s6">Analizar con Claude</span>${ic('sigue')}</button>`}
     ${comparacion(s)}${tendencia(s)}${series(s)}

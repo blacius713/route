@@ -1,6 +1,6 @@
 // Navegación con el historial del navegador, para que el gesto «atrás» de Android haga lo que se espera:
 // primero cierra la hoja abierta, luego vuelve a la pantalla de antes y, solo en la planta, sale de la app.
-let alCambiar = () => {}; // repinta: 'inicio' | 'adelante' | 'atras'
+let alCambiar = () => {}; // repinta: 'inicio' | 'adelante' | 'atras' | 'ya' (Android ya ha enseñado su animación de volver)
 let hoja = null;          // función que quita de la pantalla la hoja abierta
 let alEnlace = null;      // qué hacer cuando llega un enlace de fuera con la app ya abierta (un atajo del icono)
 let ultimo = null;        // la última entrada nuestra del historial
@@ -35,14 +35,15 @@ export function iniciar(pintar, inicial, enlace = null) {
     if (u && u.ruta && u.ruta !== 'inicio') history.pushState({ i: 1, ruta: u.ruta, p: u.p || {}, y: u.y || 0, pila: ['inicio', u.ruta] }, '', url(u.ruta, u.p));
   }
   anota(est());
-  addEventListener('popstate', () => {
+  addEventListener('popstate', (e) => {
+    const ya = !!e.hasUAVisualTransition;
     if (!history.state && ultimo) { // no es un paso nuestro: alguien ha abierto un enlace sobre la app
       const u = deUrl(), b = ultimo; history.replaceState(anota({ i: (b.i || 0) + 1, ruta: b.ruta, p: b.p, pila: (b.pila || ['inicio']).concat(b.ruta) }), '', url(b.ruta, b.p)); if (hoja) { const h = hoja; hoja = null; h(); } if (u && alEnlace) alEnlace(u); return;
     }
     anota(est());
     if (esperando) { esperando(); return; }
-    if (hoja) { const h = hoja; hoja = null; h(); return; }
-    alCambiar('atras');
+    if (hoja) { const h = hoja; hoja = null; h(ya); return; }
+    alCambiar(ya ? 'ya' : 'atras');
   });
   alCambiar('inicio');
 }

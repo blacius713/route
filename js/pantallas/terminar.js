@@ -2,7 +2,7 @@
 import { pantallas, acciones, entradas } from '../nucleo/pintar.js';
 import { esc, num, aNum, durTxt, suma } from '../nucleo/util.js';
 import { ic } from '../nucleo/iconos.js';
-import { cabecera, aro, segmentos, medidor, vibrar } from '../nucleo/ui.js';
+import { cabecera, segmentos, medidor, vibrar } from '../nucleo/ui.js';
 import * as nav from '../nucleo/nav.js';
 import * as D from '../datos.js';
 import * as E from '../logica/entreno.js';
@@ -23,7 +23,7 @@ pantallas.terminar = {
     <section class="seccion"><h2>¿Alguna molestia?</h2><div class="fila envuelve" style="gap:8px">${MOLESTIAS.map((m) => { const on = (k.pains || []).includes(m); return `<button class="chip ${on ? 'on' : ''}" aria-pressed="${on}" data-a="ch-molestia" data-v="${m}">${m}</button>`; }).join('')}</div></section>
     ${toca ? `<section class="seccion"><h2>Toca pesarse</h2>${k.pesar === false ? '<button class="btn btn-peq" data-a="ch-pesar">Al final sí me peso</button>' : `${medidor('ch', 'kg', kg, 0.1, 'kilos', { dec: 1 })}<div class="dos"><button class="btn btn-peq ${k.pesar ? 'btn-neon' : ''}" data-a="ch-pesar" aria-pressed="${!!k.pesar}">${ic(k.pesar ? 'bien' : 'bascula', 17)}${k.pesar ? num(kg) + ' kg, apuntado' : 'Es mi peso de hoy'}</button><button class="btn btn-peq" data-a="ch-nopesar">Hoy no</button></div>`}</section>` : ''}
     <section class="seccion"><h2><label for="chn">Algo que Claude deba saber</label></h2><textarea id="chn" class="campo" rows="2" data-e="ent-notas" placeholder="Cómo te has sentido, molestias, máquina distinta…">${esc(w.notes || '')}</textarea></section>
-    ${aro(`<button class="analiza" data-a="ch-fin" data-ir="analizar"><b>ANALIZAR</b><span class="nota">Se guarda y se lo pasas a Claude</span></button>`, { radio: 26, borde: 2, clase: 'doble' })}
+    <button class="analiza" data-a="ch-fin" data-ir="analizar"><b>Analizar</b><span class="nota">Se guarda y se lo pasas a Claude</span></button>
     <button class="btn btn-llano" data-a="ch-fin" data-ir="tronco">Guardar y analizar otro día</button>`;
   },
 };

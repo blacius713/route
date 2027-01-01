@@ -41,8 +41,10 @@ export async function traerBandeja(yaMismo = false) {
   pintarPronto();
 }
 export const todosLosAvisos = () => sinVer(bandeja, D.vistosBandeja());
-export const avisosBandeja = () => todosLosAvisos().filter((a) => !deRaices(a));
-export const avisosRaices = () => todosLosAvisos().filter(deRaices);
+/** Lo que se acepta en Mente: lo suyo por lo que es, y todo lo que mande uno de los chats que tienes puestos ahí. */
+const enMente = (a) => deRaices(a) || (D.rama(a.rama) || {}).parte === 'raices';
+export const avisosBandeja = () => todosLosAvisos().filter((a) => !enMente(a));
+export const avisosRaices = () => todosLosAvisos().filter(enMente);
 export const existeBandeja = () => hayBandeja;
 
 // ---------- Google Calendar (solo con el servidor nuevo) ----------

@@ -1,7 +1,7 @@
 // Lo que las pantallas saben de los datos: lecturas ya preparadas y cambios con nombre.
 // Nadie más toca el almacén. Lo que devuelven las lecturas es de solo lectura; para cambiar algo se usa una función de aquí.
 import { clonar, clave, diasEntre, diaSemana, sumarDias, uid, plano, hhmm, num, aNum, mayus, minDe, horaDe } from './nucleo/util.js';
-import { AJUSTES, PLANTILLAS, FOCO, MEDITA, TIPOS } from './nucleo/config.js';
+import { AJUSTES, PLANTILLAS, FOCO, MEDITA, AVISOS, TIPOS } from './nucleo/config.js';
 import { soloHoy } from './nucleo/memoria.js';
 import * as E from './logica/entreno.js';
 import * as F from './logica/foco.js';
@@ -12,6 +12,7 @@ import { vida } from './logica/planta.js';
 import * as P from './logica/pausa.js';
 import { estadoDe } from './logica/dudas.js';
 import { interpretar } from './logica/captura.js';
+import { LEER, ratos, vaLectura } from './logica/lectura.js';
 
 let almacen = null, alFallar = () => {};
 export function usarAlmacen(a, fallo = () => {}) { almacen = a; alFallar = fallo; memo.clear(); }
@@ -34,6 +35,8 @@ export const ajustar = (k, v) => guardar('settings/main', { ...(almacen.leer('se
 export const cfgFoco = () => de('cfgFoco', () => ({ ...FOCO, ...(almacen.leer('settings/foco') || {}) }));
 export const ajustarFoco = (k, v) => guardar('settings/foco', { ...(almacen.leer('settings/foco') || {}), [k]: v });
 export const cfgMedita = () => de('cfgMedita', () => ({ ...MEDITA, ...(almacen.leer('settings/medita') || {}) }));
+export const cfgAvisos = () => de('cfgAvisos', () => ({ ...AVISOS, ...(almacen.leer('settings/avisos') || {}) }));
+export const ajustarAvisos = (k, v) => guardar('settings/avisos', { ...(almacen.leer('settings/avisos') || {}), [k]: v });
 export const ajustarMedita = (k, v) => guardar('settings/medita', { ...(almacen.leer('settings/medita') || {}), [k]: v });
 
 // ---------- Cuerpo: entrenos ----------
@@ -127,15 +130,23 @@ export function archivar(ahora = Date.now()) {
 const todasRamas = () => (almacen.leer('ramas/all') || {}).lista || [];
 /** Los frentes abiertos. Los cerrados se guardan aparte: su tiempo y sus tareas siguen teniendo nombre. */
 export const ramas = () => de('ramas', () => todasRamas().filter((r) => !r.cerrada));
+/** Los de Mente son chats con los que piensas o aprendes, no frentes: se guardan igual, con `parte`, y salen en otro sitio. */
+export const frentes = () => de('frentes', () => ramas().filter((r) => r.parte !== 'raices'));
+export const chatsMente = () => de('chatsMente', () => ramas().filter((r) => r.parte === 'raices'));
 export const ramasCerradas = () => de('cerradas', () => todasRamas().filter((r) => r.cerrada).sort((a, b) => b.cerrada - a.cerrada));
 export const rama = (id) => (id ? todasRamas().find((r) => r.id === id) || null : null);
-export const nombreRama = (id) => (rama(id) || {}).nombre || '';
+export const nombreRama = (id) => (id === LEER ? 'Lectura' : (rama(id) || {}).nombre || '');
 export function cambiarRamas(f) { const l = clonar(todasRamas()); const r = f(l); guardar('ramas/all', { ...(almacen.leer('ramas/all') || {}), lista: r || l }); }
 /** Crea varios frentes de una vez: «Estadística, Club, Prácticas». */
 export function crearRamas(txt) {
   const nombres = String(txt).split(/[,;\n]+/).map((s) => s.trim()).filter(Boolean), igual = (n) => (r) => plano(r.nombre) === plano(n), out = [];
   for (const n of nombres) { if (ramas().some(igual(n)) || out.some(igual(n))) continue; const vieja = ramasCerradas().find(igual(n)); out.push(vieja ? { ...clonar(vieja), cerrada: 0 } : { id: uid('r'), nombre: n, creada: Date.now() }); }
   if (out.length) cambiarRamas((l) => [...l.filter((r) => !out.some((o) => o.id === r.id)), ...out.map((o) => { if (!o.cerrada) delete o.cerrada; return o; })]); return out;
+}
+/** Un chat suelto, en Mente o como un frente más. Si ya había uno con ese nombre, es el mismo: se le pone el enlace y, si estaba cerrado, se reabre. */
+export function crearChat({ nombre, parte = 'hojas', chat = '' }) {
+  const ya = todasRamas().find((r) => plano(r.nombre) === plano(nombre)), id = ya ? ya.id : uid('r');
+  cambiarRamas((l) => { let r = l.find((x) => x.id === id); if (!r) l.push((r = { id, nombre, creada: Date.now() })); delete r.cerrada; if (chat) r.chat = chat; if (parte === 'raices') r.parte = parte; else delete r.parte; }); return id;
 }
 export function cambiarRama(id, f) { cambiarRamas((l) => { const r = l.find((x) => x.id === id); if (r) f(r); }); }
 export function cerrarRama(id) { cambiarRama(id, (r) => { r.cerrada = Date.now(); }); return () => abrirRama(id); }
@@ -166,6 +177,31 @@ export const dudasAbiertas = () => dudas().filter((d) => ['nueva', 'aparcada'].i
 export const diasMedita = () => de('diasMedita', () => almacen.lista('medita/'));
 export function apuntarMedita(r) { const k = 'medita/' + clave(r.ini), d = clonar(almacen.leer(k)) || { items: [] }; d.items = [...(d.items || []).filter((x) => x.id !== r.id), r]; guardar(k, d); }
 
+// ---------- Mente: la lectura ----------
+const librosDoc = () => almacen.leer('libros/all') || {}, guardarLibros = (parche) => guardar('libros/all', { ...librosDoc(), ...parche });
+export const libros = () => librosDoc().lista || [];
+export const libro = (id) => libros().find((b) => b.id === id) || null;
+/** El que llevas entre manos: el último que has empezado y no has acabado. */
+export const leyendo = () => libros().filter((b) => b.empezado && !b.acabado).sort((a, b) => b.empezado - a.empezado)[0] || null;
+export function crearLibro(b) { const y = libros().find((x) => plano(x.t) === plano(b.t)); if (y) return { id: y.id, ya: true }; const id = uid('l'); guardarLibros({ lista: [...clonar(libros()), { id, creada: Date.now(), ...b }] }); return { id, ya: false }; }
+/** Devuelve cómo dejarlo como estaba. */
+export function cambiarLibro(id, f) { const l = clonar(libros()), b = l.find((x) => x.id === id); if (!b) return () => {}; const antes = clonar(b); f(b); guardarLibros({ lista: l }); return () => cambiarLibro(id, (x) => { for (const k of Object.keys(x)) delete x[k]; Object.assign(x, antes); }); }
+export function borrarLibro(id) { const b = clonar(libro(id)); guardarLibros({ lista: libros().filter((x) => x.id !== id) }); return () => guardarLibros({ lista: [...clonar(libros()), b] }); }
+export const objetivoLectura = () => librosDoc().objetivo || null;
+export function ponerObjetivoLectura(o) { const antes = objetivoLectura(); guardarLibros({ objetivo: o }); return () => guardarLibros({ objetivo: antes }); }
+/** ¿Usas esto? Hasta que pones un objetivo o un libro, Mente solo enseña una línea. */
+export const lee = () => !!objetivoLectura() || libros().length > 0;
+export const ratosLeer = () => de('ratosLeer', () => ratos(almacen.lista('lectura/'), diasFoco()));
+export const lectura = (hoy = clave()) => de('lectura' + hoy, () => vaLectura(objetivoLectura(), ratosLeer(), hoy));
+const cambiarMes = (mes, f) => { const d = clonar(almacen.leer('lectura/' + mes)) || {}; d.items = d.items || []; f(d); guardar('lectura/' + mes, d); };
+export function apuntarLectura({ ini = Date.now(), min = 0, pag = 0, libro: cual = (leyendo() || {}).id } = {}) { const mes = clave(ini).slice(0, 7), r = { id: uid('l'), ini, min, pag, ...(cual ? { libro: cual } : {}) }; cambiarMes(mes, (d) => { d.items.push(r); }); return () => cambiarMes(mes, (d) => { d.items = d.items.filter((x) => x.id !== r.id); }); }
+/** Por qué página vas. Lo que avanzas se suma a lo de ese día y, si corriges hacia atrás, se resta. Con `cuenta: false` solo se apunta por dónde ibas. */
+export function ponerPagina(id, n, { ini = Date.now(), cuenta = true } = {}) {
+  const b = libro(id); if (!b) return { van: 0, deshaz() {} }; const mes = clave(ini).slice(0, 7), dia = clave(ini), antes = clonar(almacen.leer('lectura/' + mes)), van = cuenta ? n - (b.pag || 0) : 0, vuelve = cambiarLibro(id, (x) => { x.pag = n; if (!x.empezado) x.empezado = ini; });
+  if (van) cambiarMes(mes, (d) => { const ya = d.items.find((x) => x.libro === id && clave(x.ini) === dia); if (ya) ya.pag = Math.max(0, (ya.pag || 0) + van); else if (van > 0) d.items.push({ id: uid('l'), ini, min: 0, pag: van, libro: id }); });
+  return { van, deshaz() { vuelve(); if (van) guardar('lectura/' + mes, antes || { items: [] }); } };
+}
+
 // ---------- Mente: el rumbo ----------
 const rumboDoc = () => almacen.leer('rumbo/all') || {};
 const guardarRumbo = (parche) => guardar('rumbo/all', { ...rumboDoc(), ...parche });
@@ -195,7 +231,11 @@ export const repaso = () => almacen.leer('repaso/all') || {};
 export const guardarRepaso = (parche) => guardar('repaso/all', { ...repaso(), ...parche });
 
 // ---------- la planta ----------
-export const vidaPlanta = (hoy = clave()) => de('vida' + hoy, () => vida({ foco: diasFoco(), tareas: tareas(), entrenos: E.diasEntrenados(sesiones(), hoy, 8), medita: diasMedita(), dudas: dudas(), libres: cfgFoco().libres }, hoy));
+/** Lo que cuentan los objetos pintados: doce semanas de entrenos en el corte del tronco y siete días de calma en la piedra (que en plena práctica se enciende entera). */
+export const datosObjeto = (que, viva) => (que === 'rodaja' ? E.semanas(sesiones()) : que === 'piedra' ? { luz: vidaPlanta().raices.map((v, i) => (viva ? Math.max(i ? 0.6 : 1, v / 3) : v / 3)) } : que === 'libro' ? datosLibro() : {});
+/** Los últimos siete días, hoy el primero, y cuánto llevas del libro, de cinco en cinco centésimas: así no se vuelve a pintar con cada página. */
+const datosLibro = () => { const dias = new Set(ratosLeer().map((x) => clave(x.ini))), b = leyendo(); return { luz: Array.from({ length: 7 }, (_, i) => +dias.has(sumarDias(clave(), -i))), va: b && b.de ? Math.round(Math.min(1, (b.pag || 0) / b.de) * 20) / 20 : 0.4 }; };
+export const vidaPlanta = (hoy = clave()) => de('vida' + hoy, () => vida({ foco: diasFoco(), tareas: tareas(), entrenos: E.diasEntrenados(sesiones(), hoy, 8), medita: diasMedita(), dudas: dudas(), leido: new Set(ratosLeer().map((x) => clave(x.ini))), libres: cfgFoco().libres }, hoy));
 
 // ---------- varios ----------
 export const datosContexto = () => ({ perfil: perfil(), sesiones: sesiones(), plan: plan(), pesos: pesos(), batidos: [...batidos().keys()], enCurso: actual() ? E.enTexto(actual()) : '' });

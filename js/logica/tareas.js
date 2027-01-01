@@ -1,7 +1,7 @@
 // Las tareas y su cuándo. Una tarea puede ser para un día (`para`), para una semana (`sem`, el lunes de esa semana) o para algún día.
 import { sumarDias, lunesDe, diaSemana, diaTxt, mayus } from '../nucleo/util.js';
 
-const orden = (a, b) => { const x = a.para || a.sem || '9999', y = b.para || b.sem || '9999'; return x < y ? -1 : x > y ? 1 : (a.creada || 0) - (b.creada || 0); };
+const orden = (a, b) => { const x = a.para || a.sem || '9999', y = b.para || b.sem || '9999'; return x < y ? -1 : x > y ? 1 : (a.hora || '99') < (b.hora || '99') ? -1 : (a.hora || '99') > (b.hora || '99') ? 1 : (a.creada || 0) - (b.creada || 0); };
 /** Lo atrasado va aparte: mezclado con lo de hoy, la lista de hoy deja de decir nada. */
 export function repartir(tareas, hoy) {
   const lunes = lunesDe(hoy), p = tareas.filter((t) => !t.hecha).sort(orden), pasada = (t) => (t.para ? t.para < hoy : !!t.sem && t.sem < lunes);

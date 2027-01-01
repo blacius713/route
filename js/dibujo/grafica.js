@@ -2,7 +2,7 @@
 import { esc, entre } from '../nucleo/util.js';
 
 const r1 = (n) => Math.round(n * 10) / 10;
-const anchoTarjeta = () => entre(innerWidth, 320, 480) - 66; // lo que mide de verdad, para que la letra no se encoja
+const anchoTarjeta = () => entre(innerWidth, 320, 480) - 44; // lo que mide de verdad, para que la letra no se encoja
 
 /**
  * puntos: [{v, et}] del más viejo al más nuevo; linea: la tendencia, con el mismo largo; banda: cuánto varía un día normal (en las mismas unidades).

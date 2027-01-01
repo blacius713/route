@@ -1,6 +1,6 @@
 # Route
 
-Una app web instalable, personal y gratis, con forma de planta: **Avance** (foco, tareas y frentes) arriba, **Cuerpo** (entrenos) en medio y **Mente** (calma, dudas y rumbo) abajo, con el calendario como cielo.
+Una app web instalable, personal y gratis, con forma de planta: **Avance** (foco, tareas y frentes) arriba, **Cuerpo** (entrenos) en medio y **Mente** (calma, lectura, dudas y rumbo) abajo, con el calendario como cielo.
 
 Los datos no están aquí: viven en el móvil y en una hoja de Google privada, detrás de una clave.
 

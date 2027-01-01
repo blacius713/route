@@ -2,7 +2,7 @@
 import * as D from '../datos.js';
 import { recuerda, recordar } from '../nucleo/memoria.js';
 import { sonar } from '../nucleo/sonido.js';
-import { pantallaEncendida, notificar } from '../nucleo/movil.js';
+import { pantallaEncendida } from '../nucleo/movil.js';
 import { vibrar } from '../nucleo/ui.js';
 
 /** {queda, total, acabado}: segundos que quedan del descanso; acabado, si ya terminó y toca la serie. */
@@ -14,6 +14,5 @@ export function latido(ahora = Date.now()) {
   const w = D.actual(), d = descanso(w, ahora); pantallaEncendida('descanso', d.queda > 0 && D.ajustes().pantallaDescanso);
   if (!w || !d.acabado || recuerda('descansoAvisado') === w.restEndsAt) return;
   recordar('descansoAvisado', w.restEndsAt); if (ahora - w.restEndsAt > 20000) return; // si acabó hace rato, ya no hace falta
-  vibrar([140, 80, 140]); if (D.ajustes().pitidoDescanso) sonar('pitido');
-  const ex = w.exercises[w.idx]; notificar('A por la serie', { cuerpo: ex ? ex.name + ' · serie ' + ((ex.sets || []).length + 1) : '', ruta: 'entreno', etiqueta: 'descanso' });
+  vibrar([140, 80, 140]); if (D.ajustes().pitidoDescanso) sonar('pitido'); // la notificación, si estás en otra app, la saca motor/avisos.js
 }

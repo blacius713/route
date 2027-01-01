@@ -2,15 +2,18 @@
 import { pantallas, acciones, entradas, pintarPronto } from '../nucleo/pintar.js';
 import { esc, clave, plural, reloj, DIAS, DIA1 } from '../nucleo/util.js';
 import { ic } from '../nucleo/iconos.js';
-import { cabecera, aro, interruptor, segmentos, aviso, confirmar, vibrar } from '../nucleo/ui.js';
-import { aplicarTema, cargarFuente, aclara, alfa, colorDe } from '../nucleo/tema.js';
-import { VERSION, PALETA, FUENTES, TIPOS, NOMBRE } from '../nucleo/config.js';
+import { cabecera, interruptor, segmentos, aviso, confirmar, vibrar } from '../nucleo/ui.js';
+import { aplicarTema, cargarFuente, estiloDe } from '../nucleo/tema.js';
+import { VERSION, ESTILOS, PALETA, FUENTES, TIPOS, NOMBRE } from '../nucleo/config.js';
 import { esDemo } from '../nucleo/api.js';
 import * as D from '../datos.js';
 import { lineas } from '../logica/captura.js';
 import { luzEstado } from './estado.js';
 import { practicaTxt } from '../logica/rumbo.js';
-import './chat.js';
+import { avisosTxt } from './avisos.js';
+import { olvidar } from '../motor/avisos.js';
+import { chatsHtml, chatsTxt } from './chats.js';
+import { objetivoTxt } from '../logica/lectura.js';
 
 const igual = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
 const nombreColor = (h) => (PALETA.find(([, x]) => igual(x, h)) || ['A tu gusto'])[0];
@@ -20,27 +23,29 @@ const dias = (l) => { const n = [1, 2, 3, 4, 5, 6, 0].filter((d) => (l || []).in
 
 function lista() {
   const st = D.ajustes(), f = D.cfgFoco(), n = Object.keys(D.elAlmacen().todo()).length; return `${cabecera('Ajustes')}
-    <div class="grupo">${fila('sol', 'Aspecto', `${nombreColor(st.accent)}, ${st.colores === 'uno' ? 'un color para todo' : 'un color por parte'}`, a('aspecto'))}${fila('nube', 'Conexión', 'Tu hoja de Google y el Fitbit', 'data-a="ir" data-ruta="estado"', luzEstado().replace(/<button[^>]*>/, '<span class="luz-e ' + (/luz-e (\w+)/.exec(luzEstado()) || [])[1] + '">').replace('</button>', '</span>'))}</div>
+    <div class="grupo">${fila('sol', 'Aspecto', `${st.estilo === 'auto' ? 'Día y Noche, según la hora' : ESTILOS[estiloDe(st)].nombre}`, a('aspecto'))}${fila('campana', 'Avisos', avisosTxt(), 'data-a="ir" data-ruta="avisos"')}${fila('nube', 'Conexión', 'Tu hoja de Google y el Fitbit', 'data-a="ir" data-ruta="estado"', luzEstado().replace(/<button[^>]*>/, '<span class="luz-e ' + (/luz-e (\w+)/.exec(luzEstado()) || [])[1] + '">').replace('</button>', '</span>'))}</div>
+    <section class="seccion"><h2>Claude</h2><div class="grupo">${st.chatRoute ? `<a class="fila-b" href="${esc(st.chatRoute)}" target="_blank" rel="noopener">${ic('lapiz')}<span class="col grow g2"><b class="f15">Pedir un cambio en Route</b><span class="nota corta">Abre el chat donde se hace la app</span></span>${ic('sigue', 16)}</a>` : fila('lapiz', 'Pedir un cambio en Route', 'Pega una vez su enlace', 'data-a="chat-route"')}${fila('chat', 'Tus chats', chatsTxt(), a('chats'))}</div></section>
     <section class="seccion"><h2>${NOMBRE.hojas}</h2><div class="grupo p-hojas">${fila('reloj', 'Foco', `${f.trabajo} minutos y ${f.corto} de descanso`, 'data-a="fo-ajustes"')}${fila('pasos', 'Descansos', 'Qué hacer en cada uno, el paseo y el día libre', 'data-a="pa-ver"')}${fila(f.bloqueo === 'llave' ? 'llave' : 'candado', 'Bloqueo', { no: 'Sin bloqueo', suave: 'Suave: se sale manteniendo pulsado', llave: 'Con llave' }[f.bloqueo], 'data-a="bl-ajustes"')}</div></section>
-    <section class="seccion"><h2>${NOMBRE.tronco}</h2><div class="grupo">${fila('pesa', 'Entrenos', `Descanso de ${reloj(st.rest * 1000)}${st.batido ? `, batido a las ${esc(st.batidoHora)}` : ''}`, a('tronco'))}${fila('lista', 'Rutinas', 'Con qué ejercicios empieza cada día', a('rutinas'))}${fila('chat', 'Chat de los entrenos', st.chatEntreno ? 'Enlace guardado' : 'Pega el enlace para tenerlo a un toque', 'data-a="chat-entreno"')}</div></section>
-    <section class="seccion"><h2>${NOMBRE.raices}</h2><div class="grupo p-raices">${fila('viento', 'Objetivo de práctica', D.practicaPuesta() ? esc(practicaTxt(D.practicaPuesta())) : 'Cuál, cuántos días y en qué momento', 'data-a="ru-practica"')}${fila('chat', 'La charla de la semana', st.chatRaices ? 'Montada en su proyecto de Claude' : 'Cómo montarla en Claude', 'data-a="ir" data-ruta="charla"')}</div></section>
+    <section class="seccion"><h2>${NOMBRE.tronco}</h2><div class="grupo">${fila('pesa', 'Entrenos', `Descanso de ${reloj(st.rest * 1000)}${st.batido ? `, batido a las ${esc(st.batidoHora)}` : ''}`, a('tronco'))}${fila('lista', 'Rutinas', 'Con qué ejercicios empieza cada día', a('rutinas'))}</div></section>
+    <section class="seccion"><h2>${NOMBRE.raices}</h2><div class="grupo p-raices">${fila('libro', 'Objetivo de lectura', D.objetivoLectura() ? objetivoTxt(D.objetivoLectura()) : 'Días, minutos o páginas por semana', 'data-a="le-objetivo"')}${fila('viento', 'Objetivo de práctica', D.practicaPuesta() ? esc(practicaTxt(D.practicaPuesta())) : 'Cuál, cuántos días y en qué momento', 'data-a="ru-practica"')}</div></section>
     <div class="grupo">${fila('bajar', 'Tus datos', `${plural(n, 'documento', 'documentos')} en este móvil y en tu hoja`, a('datos'))}${fila('hoja', 'Acerca de Route', 'Versión ' + VERSION, a('acerca'))}</div>`;
 }
 
 function aspecto() {
-  const st = D.ajustes(); return `${cabecera('Aspecto')}
-    ${aro(`<div class="aro-dentro aj-ver"><div class="fila entre base-t"><span class="disp">Pierna</span><span class="disp num core">105 kg × 8</span></div><div class="fila" style="gap:8px">${[['hojas', NOMBRE.hojas, 'hoja'], ['raices', NOMBRE.raices, 'viento'], ['cielo', 'Día', 'calendario']].map(([p, n, i]) => `<span class="p-${p}"><span class="chip on">${ic(i, 15)}${n}</span></span>`).join('')}</div></div>`)}
-    <section class="seccion"><div class="sec-cab"><h2>Tu color</h2><span class="nota">${nombreColor(st.accent)}</span></div><div class="aj-pal" role="radiogroup" aria-label="Color">${PALETA.map(([n, h]) => `<button role="radio" aria-checked="${igual(h, st.accent)}" aria-label="${n}" data-a="aj-color" data-v="${h}" class="${igual(h, st.accent) ? 'on' : ''}" style="--c:${h};--b:${aclara(h, 0.5)};--s:${alfa(h, 0.6)}"><i></i></button>`).join('')}<label class="otro" aria-label="Otro color">${ic('mas', 18)}<input type="color" value="${esc(st.accent)}" data-e="aj-color-ve" data-c="aj-color-si"></label></div></section>
+  const st = D.ajustes(), e = estiloDe(st); return `${cabecera('Aspecto')}
+    <div class="aj-est" role="radiogroup" aria-label="Estilo">${Object.entries(ESTILOS).map(([k, x]) => `<button role="radio" aria-checked="${k === e}" class="${k === e ? 'on' : ''}" data-a="aj-pon" data-k="estilo" data-v="${k}"><img src="estilos/m-${k}.webp" alt="" width="84" height="135">${x.nombre}</button>`).join('')}</div>
+    <p class="nota f15">${ESTILOS[e].de}</p>
+    <div>${interruptor('aj-auto', st.estilo === 'auto', 'Día y Noche, según la hora', 'De ocho a ocho, en papel. Después, a oscuras')}${interruptor('aj-sw', st.bg, 'Movimiento de fondo', e === 'acero' ? 'La piedra y la madera laten despacio. Quitarlo gasta menos batería' : 'La planta se mece. Quitarlo gasta menos batería', 'data-k="bg"')}${e === 'dia' ? '' : interruptor('aj-sw', st.neon, 'Savia', 'La luz que sube por la planta', 'data-k="neon"')}</div>
+    <section class="seccion"><div class="sec-cab"><h2>${st.colores === 'uno' ? 'Tu color' : 'El color de ' + NOMBRE.tronco}</h2><span class="nota">${nombreColor(st.accent)}</span></div><div class="aj-pal" role="radiogroup" aria-label="Color">${PALETA.map(([n, h]) => `<button role="radio" aria-checked="${igual(h, st.accent)}" aria-label="${n}" data-a="aj-color" data-v="${h}" class="${igual(h, st.accent) ? 'on' : ''}" style="--c:${h}"><i></i></button>`).join('')}<label class="otro" aria-label="Otro color">${ic('mas', 18)}<input type="color" value="${esc(st.accent)}" data-e="aj-color-ve" data-c="aj-color-si"></label></div></section>
     ${segmentos('aj-pon', [['partes', 'Uno por parte', 'verde, naranja, violeta'], ['uno', 'Uno para todo', 'el tuyo']], st.colores, { datos: 'data-k="colores"', etiqueta: 'Colores' })}
-    <section class="seccion"><h2>Brillo del neón</h2>${segmentos('aj-pon', [[0, 'Suave'], [1, 'Medio'], [2, 'Fuerte']], st.level, { datos: 'data-k="level"', etiqueta: 'Brillo' })}</section>
-    <div>${interruptor('aj-sw', st.neon, 'Neón en movimiento', 'La luz que recorre los bordes', 'data-k="neon"')}${interruptor('aj-sw', st.bg, 'Fondo en movimiento', 'La planta se mece y las zonas claras se desplazan. Quitarlo gasta menos batería', 'data-k="bg"')}</div>
-    <section class="seccion"><h2>Letra de los títulos y los números</h2><div class="aj-let" role="radiogroup" aria-label="Letra">${FUENTES.map(([n, f], i) => `<button class="opcion ${st.font === i ? 'on' : ''}" role="radio" aria-checked="${st.font === i}" data-a="aj-pon" data-k="font" data-v="${i}"><span class="col g2"><span style="font:700 21px/1.15 ${f.replace(/"/g, '')}">105 × 8</span><span class="nota">${n}</span></span></button>`).join('')}</div></section>`;
+    ${e === 'neon' ? `<section class="seccion"><h2>Brillo del neón</h2>${segmentos('aj-pon', [[0, 'Suave'], [1, 'Medio'], [2, 'Fuerte']], st.level, { datos: 'data-k="level"', etiqueta: 'Brillo' })}</section>` : ''}
+    <section class="seccion"><h2>La letra de los títulos y los números</h2><div class="aj-let" role="radiogroup" aria-label="Letra">${FUENTES.map(([n, f], i) => `<button class="opcion ${st.font === i ? 'on' : ''}" role="radio" aria-checked="${st.font === i}" data-a="aj-pon" data-k="font" data-v="${i}"><span class="col g2"><span style="font:700 21px/1.15 ${f.replace(/"/g, '')}">105 × 8</span><span class="nota">${n}</span></span></button>`).join('')}</div></section>`;
 }
 
 function tronco() {
   const st = D.ajustes(); return `${cabecera('Entrenos')}
     <section class="seccion"><h2>Descanso entre series</h2>${segmentos('aj-pon', [90, 120, 150, 180].map((v) => [v, reloj(v * 1000)]), st.rest, { datos: 'data-k="rest"', etiqueta: 'Descanso' })}<div>${interruptor('aj-sw', st.pitidoDescanso, 'Pitido al acabar', 'Además de la vibración', 'data-k="pitidoDescanso"')}${interruptor('aj-sw', st.pantallaDescanso, 'Pantalla encendida mientras descansas', '', 'data-k="pantallaDescanso"')}</div></section>
-    <section class="tarjeta" style="gap:4px"><h2 class="f16 s6">Recordatorios</h2>${interruptor('aj-sw', st.batido, 'Batido', 'El aviso al móvil lo manda Claude: si cambias la hora, díselo en el chat', 'data-k="batido"')}${st.batido ? `<div class="fila" style="padding-bottom:10px"><label class="grow nota" for="aj-bh">Hora</label><input class="campo hora" id="aj-bh" type="time" value="${esc(st.batidoHora)}" data-c="aj-hora" data-k="batidoHora"></div>` : ''}
+    <section class="tarjeta" style="gap:4px"><h2 class="f16 s6">Recordatorios</h2>${interruptor('aj-sw', st.batido, 'Batido', 'Un toque en la portada para apuntarlo. Que suene se enciende en Avisos', 'data-k="batido"')}${st.batido ? `<div class="fila" style="padding-bottom:10px"><label class="grow nota" for="aj-bh">Hora</label><input class="campo hora" id="aj-bh" type="time" value="${esc(st.batidoHora)}" data-c="aj-hora" data-k="batidoHora"></div>` : ''}
       ${interruptor('aj-sw', st.peso, 'Pesarte', (st.pesoDias || []).length ? `Al terminar de entrenar el ${dias(st.pesoDias)}, si esa semana aún no te has pesado` : 'Elige al menos un día', 'data-k="peso"')}${st.peso ? `<div class="aj-dias" role="group" aria-label="Días para pesarte">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<button class="seg ${(st.pesoDias || []).includes(d) ? 'on' : ''}" data-a="aj-dia" data-v="${d}" aria-pressed="${(st.pesoDias || []).includes(d)}" aria-label="${DIAS[d]}">${DIA1[d]}</button>`).join('')}</div>` : ''}</section>
     <section class="seccion"><h2><label for="aj-fit">Enlace para renovar el Fitbit</label></h2><p class="nota">Si un día deja de llegar el pulso, este enlace lo arregla. Se guarda en tu hoja, no en la web.</p><input class="campo" id="aj-fit" type="url" inputmode="url" autocomplete="off" placeholder="https://script.google.com/…" value="${esc(st.fitbitRenovar)}" data-c="aj-fit"></section>`;
 }
@@ -55,7 +60,7 @@ const acerca = () => `${cabecera('Acerca de Route')}<div class="col centro" styl
   <p class="nota f15"><b>${NOMBRE.raices}</b> es cómo estás; <b>${NOMBRE.tronco}</b>, entrenar y cuidarte; <b>${NOMBRE.hojas}</b>, lo que sacas adelante. Cada parte sostiene a la siguiente, y el día las une.</p>
   <div class="grupo"><button class="fila-b" data-a="planta-info">${ic('raiz')}<span class="grow f15 s6">Qué significa la planta</span>${ic('sigue', 16)}</button>${esDemo ? `<a class="fila-b" href="./">${ic('atras')}<span class="grow f15 s6">Salir de la demostración</span></a>` : `<a class="fila-b" href="?demo">${ic('ojo')}<span class="col grow g2"><b class="f15">Ver la demostración</b><span class="nota">Con datos inventados. Los tuyos no se tocan</span></span>${ic('sigue', 16)}</a>`}</div>`;
 
-const SECCIONES = { aspecto, tronco, rutinas, datos, acerca };
+const SECCIONES = { aspecto, chats: chatsHtml, tronco, rutinas, datos, acerca };
 pantallas.ajustes = {
   parte: 'tronco', html: (p) => (SECCIONES[p.id] || lista)(),
   alEntrar(p) { if (p.id === 'aspecto') FUENTES.forEach((f) => cargarFuente(f[2])); },
@@ -65,6 +70,7 @@ pantallas.ajustes = {
 const valor = (v) => (/^\d+$/.test(v) ? +v : v);
 acciones['aj-pon'] = (el) => { D.ajustar(el.dataset.k, valor(el.dataset.v)); vibrar(8); };
 acciones['aj-sw'] = (el) => { const k = el.dataset.k; D.ajustar(k, !D.ajustes()[k]); vibrar(8); };
+acciones['aj-auto'] = () => { const st = D.ajustes(); D.ajustar('estilo', st.estilo === 'auto' ? estiloDe(st) : 'auto'); vibrar(8); };
 acciones['aj-color'] = (el) => { D.ajustar('accent', el.dataset.v); vibrar(8); };
 entradas['aj-color-ve'] = (el) => aplicarTema({ ...D.ajustes(), accent: el.value }); // mientras lo mueves se ve; al soltarlo se guarda
 entradas['aj-color-si'] = (el) => D.ajustar('accent', el.value.toUpperCase());
@@ -82,5 +88,5 @@ entradas['aj-trae'] = async (el) => {
   confirmar(`¿Añadir ${plural(falta.length, 'documento que falta', 'documentos que faltan')}?`, 'Añadir', () => { for (const [p, d] of falta) al.poner(p, d); pintarPronto(); aviso(plural(falta.length, 'documento recuperado.', 'documentos recuperados.')); }, { peligro: false });
 };
 acciones['aj-olvida'] = () => { const n = D.elAlmacen().estado.pendientes; confirmar(n ? `Hay ${plural(n, 'cambio que no ha', 'cambios que no han')} subido a tu hoja y se ${n === 1 ? 'perdería' : 'perderían'}. ¿Quitarlo todo de este móvil?` : '¿Quitar tus datos y la clave de este móvil? Para volver necesitarás tu enlace personal.', 'Quitarlo todo', async () => {
-  const pre = esDemo ? 'route-demo' : 'route'; try { for (const k of Object.keys(localStorage)) if (k.startsWith(pre + '.')) localStorage.removeItem(k); } catch (e) {} window.routeOlvidada = true; await new Promise((r) => { const q = indexedDB.deleteDatabase(pre); q.onsuccess = q.onerror = q.onblocked = () => r(); setTimeout(r, 1500); }); location.replace(location.pathname + location.search);
+  await olvidar(); const pre = esDemo ? 'route-demo' : 'route'; try { for (const k of Object.keys(localStorage)) if (k.startsWith(pre + '.')) localStorage.removeItem(k); } catch (e) {} window.routeOlvidada = true; try { for (const k of ['route-dibujos', 'route-compartido']) await caches.delete(k); } catch (e) {} await new Promise((r) => { const q = indexedDB.deleteDatabase(pre); q.onsuccess = q.onerror = q.onblocked = () => r(); setTimeout(r, 1500); }); location.replace(location.pathname + location.search);
 }); };

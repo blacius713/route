@@ -19,6 +19,8 @@ const cabe = (v) => v.every((x) => x > -0.0006 && x < 1.0006);
 export function tope(L, H, C = 0.4) { if (cabe(lineal(L, C, H))) return C; let a = 0, b = C; for (let i = 0; i < 12; i++) { const m = (a + b) / 2; if (cabe(lineal(L, m, H))) a = m; else b = m; } return a; }
 /** Al revés, en 0-255. Lo que no cabe en la pantalla pierde viveza, pero no cambia de tono. Si el tope ya se sabe, se puede dar. */
 export const aRgb = ([L, C, H], t = tope(L, H, C)) => lineal(L, Math.min(C, t), H).map((x) => Math.round(255 * gam(Math.min(1, Math.max(0, x)))));
+/** Lo mismo sin pasar a la pantalla: luz de verdad, para hacer cuentas con ella. */
+export const aLineal = ([L, C, H]) => lineal(L, Math.min(C, tope(L, H, C)), H).map((x) => Math.max(0, x));
 /** Mezcla por el camino corto del círculo de color. Un gris no tiene tono: toma el del otro. */
 export function mezcla(a, b, t) {
   const ha = a[1] < 0.03 ? b[2] : a[2], hb = b[1] < 0.03 ? a[2] : b[2], d = ((hb - ha + 540) % 360) - 180;

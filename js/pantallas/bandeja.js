@@ -7,6 +7,7 @@ import * as D from '../datos.js';
 import * as Hoja from '../motor/hoja.js';
 import { mensajeParaChat, PESTANA } from '../logica/bandeja.js';
 import { leerRumbo, leerPractica, practicaTxt } from '../logica/rumbo.js';
+import { leerLibro } from '../logica/lectura.js';
 import { editarEvento } from './evento.js';
 
 const CLASE = { examen: 'examen', reunion: 'reunion' }, esFecha = (a) => a.tipo === 'fecha', cabe = (a) => a.tipo !== 'novedad' && (!esFecha(a) || a.para);
@@ -18,7 +19,8 @@ export function bandejaHtml(l) {
 function comoSeLee(a) {
   if (a.tipo === 'rumbo') { const r = leerRumbo(a.texto); return [r.t, [r.freno ? 'Me puede frenar: ' + r.freno : '', r.plan ? 'Si pasa: ' + r.plan : ''], 'A tu rumbo']; }
   if (a.tipo === 'practica') return ['Tu práctica', [practicaTxt(leerPractica(a.texto))], 'Ponérmela'];
-  return [a.texto, [], a.tipo === 'duda' ? 'A mis dudas' : esFecha(a) ? 'Al calendario' : 'Guardar tarea'];
+  if (a.tipo === 'lectura') { const b = leerLibro(a.texto); return [b.t, [b.autor || ''], 'A mis lecturas']; }
+  return [a.texto, [], a.tipo === 'duda' ? 'A mis dudas' : esFecha(a) ? 'Al calendario' : a.clase === 'reto' ? 'Aceptar el reto' : 'Guardar tarea'];
 }
 function fila(a) {
   const [t, pies, si] = comoSeLee(a), m = [a.origen, a.para ? diaTxt(a.para) + (a.hora ? ' a las ' + a.hora : '') : ''].filter(Boolean).join(' · ');
@@ -32,6 +34,7 @@ function entra(a) {
     const antes = clonar(ya); D.cambiarExpectativa(ya.id, (x) => Object.assign(x, r, { t: x.t })); return ['Tu rumbo, al día.', () => D.cambiarExpectativa(ya.id, (x) => { for (const k of ['freno', 'plan', 'para']) if (antes[k] === undefined) delete x[k]; else x[k] = antes[k]; })];
   }
   if (a.tipo === 'practica') return ['Objetivo puesto.', D.ponerPractica({ ...leerPractica(a.texto), desde: clave() })];
+  if (a.tipo === 'lectura') { const { id, ya } = D.crearLibro(leerLibro(a.texto)); return [ya ? 'Ya lo tenías entre tus libros.' : 'En tus lecturas.', ya ? () => {} : () => D.borrarLibro(id)]; }
   if (a.tipo === 'duda') { const id = D.guardarDuda(a.texto); return ['En tus dudas.', () => D.borrarDuda(id)]; }
   if (esFecha(a)) { const id = D.guardarEvento(null, { titulo: a.texto, tipo: CLASE[a.clase] || 'otro', fecha: a.para, hora: a.hora || '', fin: '', rama: a.rama }); return ['En el calendario: ' + diaTxt(a.para) + '.', () => D.borrarEvento(id)]; }
   const id = D.guardarTarea({ t: a.texto, rama: a.rama, para: a.para }); return [a.para ? 'Tarea para ' + diaTxt(a.para) + '.' : 'Tarea guardada.', () => D.borrarTarea(id)];
@@ -49,9 +52,9 @@ acciones['bj-todo'] = (el) => {
 
 /** Cómo se conecta un chat: se le pega una vez un mensaje y ya sabe dejar cosas en la hoja. */
 export function comoBandeja(r = null) {
-  const l = D.ramas(); hoja(`<h2 class="t2">Que tus chats manden cosas aquí</h2><p class="nota f15">Route no puede leer tus chats, pero ellos sí pueden escribir en tu hoja. Pega este mensaje una vez en cada chat y, cuando quieras guardar algo, dile <b class="soft">«manda esto a Route»</b>.</p>
+  const l = D.ramas(), mente = !!r && r.parte === 'raices'; hoja(`<h2 class="t2">${r ? 'Conectar ' + esc(r.nombre) : 'Que tus chats manden cosas aquí'}</h2><p class="nota f15">Route no puede leer ${r ? 'ese chat, pero él sí puede' : 'tus chats, pero ellos sí pueden'} escribir en tu hoja. Pega este mensaje una vez ${r ? 'allí' : 'en cada chat'} y, cuando quieras guardar ${mente ? 'un reto, una lectura o una idea' : 'algo'}, dile <b class="soft">«manda esto a Route»</b>.</p>
     <div class="col" style="gap:8px">${(r ? [r] : l).map((x) => `<button class="fila-b" data-a="bj-copia" data-id="${esc(x.id)}">${ic('copiar')}<span class="col grow g2"><b class="f15">Copiar el mensaje para ${esc(x.nombre)}</b><span class="nota">${x.chat ? 'Y abrir su chat para pegarlo' : 'Todavía no tiene chat puesto'}</span></span></button>`).join('')}</div>
-    <p class="pista">Hace falta el conector de Google Sheets en ese chat. Lo que manden queda en la pestaña ${PESTANA} de tu hoja y aquí decides qué entra. Si usas un proyecto de Claude, pégalo en sus instrucciones y valdrá para todos sus chats.</p>`, { parte: 'hojas' });
+    <p class="pista">Hace falta el conector de Google Sheets en ese chat. Lo que manden queda en la pestaña ${PESTANA} de tu hoja y aquí decides qué entra. Si usas un proyecto de Claude, pégalo en sus instrucciones y valdrá para todos sus chats.</p>`, { parte: mente ? 'raices' : 'hojas' });
 }
 acciones['bj-como'] = (el) => comoBandeja(D.rama(el.dataset.id));
-acciones['bj-copia'] = async (el) => { const r = D.rama(el.dataset.id); if (!(await copiar(mensajeParaChat(r.nombre, D.elAlmacen().estado.hoja)))) { aviso('El móvil no me ha dejado copiar.'); return; } aviso(r.chat ? 'Copiado. Pégalo en el chat.' : 'Copiado.'); if (r.chat) window.open(r.chat, '_blank', 'noopener'); };
+acciones['bj-copia'] = async (el) => { const r = D.rama(el.dataset.id); if (!(await copiar(mensajeParaChat(r.nombre, D.elAlmacen().estado.hoja, { mente: r.parte === 'raices' })))) { aviso('El móvil no me ha dejado copiar.'); return; } aviso(r.chat ? 'Copiado. Pégalo en el chat.' : 'Copiado.'); if (r.chat) window.open(r.chat, '_blank', 'noopener'); };

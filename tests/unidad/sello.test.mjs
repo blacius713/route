@@ -9,7 +9,7 @@ const lee = (f) => readFileSync(new URL('../../' + f, import.meta.url), 'utf8');
 test('sello: la versión de la caché corresponde a los archivos', () => assert.deepEqual(alDia(), [], 'Falta ejecutar: node herramientas/sellar.mjs'));
 test('sello: todo lo que se guarda existe, y los estilos están enlazados', () => {
   const sw = lee('sw.js'), l = [...sw.matchAll(/^ {2}'([^']+)',$/gm)].map((m) => m[1]); assert.ok(l.length > 60, String(l.length)); for (const f of l) if (f !== './') assert.ok(existsSync(new URL('../../' + f, import.meta.url)), f); assert.ok(!l.includes('js/demo.js'));
-  const h = lee('index.html'); for (const f of readdirSync(new URL('../../estilos', import.meta.url))) assert.ok(h.includes(`href="estilos/${f}"`), f);
+  const h = lee('index.html'); for (const f of readdirSync(new URL('../../estilos', import.meta.url)).filter((x) => x.endsWith('.css'))) assert.ok(h.includes(`href="estilos/${f}"`), f);
 });
 const modulos = (d) => readdirSync(new URL('../../' + d, import.meta.url), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? modulos(d + '/' + e.name) : e.name.endsWith('.js') ? [d + '/' + e.name] : []));
 test('nombres: ninguna pantalla enseña las partes con su nombre de dentro', () => {

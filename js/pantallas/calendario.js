@@ -6,6 +6,7 @@ import { TIPOS_AGENDA } from '../nucleo/config.js';
 import { ic } from '../nucleo/iconos.js';
 import { cabecera, vacio, hoja, vibrar } from '../nucleo/ui.js';
 import { soloHoy, ponerHoy, recuerda, recordar } from '../nucleo/memoria.js';
+import { deLado } from '../nucleo/movimiento.js';
 import * as nav from '../nucleo/nav.js';
 import * as D from '../datos.js';
 import * as Foco from '../motor/foco.js';
@@ -17,17 +18,23 @@ const elegido = () => soloHoy('calDia') || clave();
 const elegir = (k) => { ponerHoy('calDia', k); pintarPronto(); };
 const vista = () => recuerda('calVista', 'mes');
 
-function rejilla(sel, hoy) {
-  const semana = vista() === 'semana', mes = sel.slice(0, 7), desde = lunesDe(semana ? sel : mes + '-01'); let hasta = sumarDias(desde, 6);
+const primero = (sel) => lunesDe(vista() === 'semana' ? sel : sel.slice(0, 7) + '-01'), claveDias = (sel) => primero(sel) + (vista() === 'semana' ? 's' : 'm');
+/** Las casillas de un mes o de una semana. */
+function casillas(sel, hoy) {
+  const semana = vista() === 'semana', mes = sel.slice(0, 7), desde = primero(sel); let hasta = sumarDias(desde, 6);
   if (!semana) while (sumarDias(hasta, 1).slice(0, 7) === mes) hasta = sumarDias(hasta, 7);
   const por = {}; for (const e of D.eventos(desde, hasta)) (por[e.dia] = por[e.dia] || []).push(e); const tareas = {}; for (const t of D.tareas()) if (t.para && !t.hecha) tareas[t.para] = (tareas[t.para] || 0) + 1;
   let celdas = ''; for (let k = desde; k <= hasta; k = sumarDias(k, 1)) {
     const l = por[k] || [], tipos = [...new Set(l.map((e) => e.tipo))].sort((a, b) => (a === 'examen' ? -1 : b === 'examen' ? 1 : 0)).slice(0, 4), n = l.length + (tareas[k] || 0), ex = l.some((e) => e.tipo === 'examen');
-    celdas += `<button class="cal-d ${k === sel ? 'sel' : ''} ${k === hoy ? 'hoy' : ''} ${!semana && k.slice(0, 7) !== mes ? 'fuera' : ''} ${ex ? 'con-ex' : ''}" data-a="cal-dia" data-k="${k}" ${k === hoy ? 'aria-current="date"' : ''} aria-pressed="${k === sel}" aria-label="${DIAS[diaSemana(k)]} ${+k.slice(8)} de ${MESES[+k.slice(5, 7) - 1]}${n ? ', ' + plural(n, 'cosa', 'cosas') : ''}${ex ? ', examen' : ''}"><span>${+k.slice(8)}</span><span class="cal-p">${tipos.map((t) => `<i style="--c:${TIPOS_AGENDA[t].color}"></i>`).join('')}${tareas[k] ? '<i class="hueco"></i>' : ''}</span></button>`;
+    celdas += `<button class="cal-d ${k === sel ? 'sel' : ''} ${k === hoy ? 'hoy' : ''} ${!semana && k.slice(0, 7) !== mes ? 'fuera' : ''} ${ex ? 'con-ex' : ''}" data-clave="d${k}" data-a="cal-dia" data-k="${k}" ${k === hoy ? 'aria-current="date"' : ''} aria-pressed="${k === sel}" aria-label="${DIAS[diaSemana(k)]} ${+k.slice(8)} de ${MESES[+k.slice(5, 7) - 1]}${n ? ', ' + plural(n, 'cosa', 'cosas') : ''}${ex ? ', examen' : ''}"><span>${+k.slice(8)}</span><span class="cal-p">${tipos.map((t) => `<i style="--c:${TIPOS_AGENDA[t].color}"></i>`).join('')}${tareas[k] ? '<i class="hueco"></i>' : ''}</span></button>`;
   }
-  const t = mayus(MESES[+mes.slice(5, 7) - 1]) + (mes.slice(0, 4) === hoy.slice(0, 4) && !semana ? '' : ' ' + mes.slice(0, 4));
+  return `<div class="cal-dias" data-clave="${claveDias(sel)}" data-pasa="cal:${desde.replace(/-/g, '')}:tira">${celdas}</div>`;
+}
+function rejilla(sel, hoy) {
+  const semana = vista() === 'semana', a = primero(sel), b = sumarDias(a, 6), mesDe = (k) => MESES[+k.slice(5, 7) - 1];
+  const t = semana ? (a.slice(0, 7) === b.slice(0, 7) ? `${+a.slice(8)} al ${+b.slice(8)} ${mesDe(b).slice(0, 3)}` : `${+a.slice(8)} ${mesDe(a).slice(0, 3)} al ${+b.slice(8)} ${mesDe(b).slice(0, 3)}`) : mayus(mesDe(sel)) + (sel.slice(0, 4) === hoy.slice(0, 4) ? '' : ' ' + sel.slice(0, 4));
   return `<section class="cal" data-clave="cal" aria-label="Calendario de ${t}"><div class="cal-cab"><h2 class="grow disp f16">${t}</h2>${sel !== hoy ? '<button class="chip" data-a="cal-hoy">Hoy</button>' : ''}<button class="btn-ic llano" data-a="cal-mueve" data-d="-1" aria-label="${semana ? 'Semana' : 'Mes'} anterior">${ic('atras')}</button><button class="btn-ic llano" data-a="cal-mueve" data-d="1" aria-label="${semana ? 'Semana' : 'Mes'} siguiente">${ic('sigue')}</button></div>
-    <div class="cal-sem" aria-hidden="true">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<span>${DIA1[d]}</span>`).join('')}</div><div class="cal-dias" data-clave="${desde}${semana ? 's' : 'm'}">${celdas}</div>
+    <div class="cal-sem" aria-hidden="true">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<span>${DIA1[d]}</span>`).join('')}</div><div class="cal-v">${casillas(sel, hoy)}</div>
     <button class="cal-asa" data-a="cal-vista" aria-label="${semana ? 'Ver el mes entero' : 'Ver solo la semana'}">${ic(semana ? 'abajo' : 'arriba', 18)}</button></section>`;
 }
 
@@ -56,24 +63,28 @@ pantallas.calendario = {
   html() {
     const hoy = clave(), sel = elegido(), ex = examenes(D.eventos(hoy, sumarDias(hoy, 150)), hoy).slice(0, 6), vacia = !D.agenda().length;
     return `${cabecera('Calendario', '', { derecha: `<button class="btn-ic" data-a="cal-nuevo" data-k="${sel}" aria-label="Añadir al calendario">${ic('mas')}</button>` })}
-    ${ex.length ? `<div class="tira fila" role="list" aria-label="Exámenes">${ex.map((e) => `<button role="listitem" class="examen" data-a="cal-dia" data-k="${e.dia}"><b class="disp num">${e.faltan === 0 ? 'Hoy' : e.faltan}</b><span class="col g2"><span class="f13 s6 corta">${esc(e.titulo)}</span><small>${e.faltan === 0 ? e.hora || 'todo el día' : (e.faltan === 1 ? 'día' : 'días') + ' · ' + diaTxt(e.dia, hoy).replace(/^el /, '')}</small></span></button>`).join('')}</div>` : ''}
+    ${ex.length ? `<div class="tira fila" role="list" aria-label="Exámenes">${ex.map((e) => `<button role="listitem" class="examen" data-a="cal-dia" data-k="${e.dia}"><span class="ex-n ${e.faltan === 0 ? 'hoy' : ''}"><b class="disp num">${e.faltan === 0 ? 'Hoy' : e.faltan}</b>${e.faltan === 0 ? '' : `<small>${e.faltan === 1 ? 'día' : 'días'}</small>`}</span><span class="col g2"><span class="f15 s6 corta">${esc(e.titulo)}</span><small>${e.faltan === 0 ? e.hora || 'Todo el día' : mayus(diaTxt(e.dia, hoy)) + (e.hora && !e.todoDia ? ', ' + e.hora : '')}</small></span></button>`).join('')}</div>` : ''}
     ${rejilla(sel, hoy)}${delDia(sel, hoy)}${loQueViene(sel, hoy)}
     ${vacia ? vacio('calendario', 'Tu semana, en un sitio', 'Pon tus clases, exámenes y reuniones. Los entrenos que hagas salen solos.', '<button class="btn btn-acc btn-peq" data-a="cal-nuevo">Añadir lo primero</button>') : ''}`;
   },
-  alEntrar() { // deslizar la rejilla cambia de mes o de semana
-    const c = document.querySelector('.cal'); let x0 = null, y0 = 0; if (!c) return;
-    c.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
-    c.addEventListener('touchend', (e) => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null; if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.6) mueve(dx < 0 ? 1 : -1); }, { passive: true });
+  alEntrar() { // los meses (o las semanas) se pasan con el dedo
+    const c = document.querySelector('#app .pantalla:not(.sale) .cal'); if (!c) return;
+    deLado(c, { pieza: () => c.querySelector('.cal-dias:not([data-sale])'), vecina: (d) => { const t = document.createElement('template'); t.innerHTML = casillas(destino(d), clave()); return t.content.firstElementChild; }, pasa: mueve });
   },
 };
-function mueve(d) {
-  const sel = elegido(), hoy = clave(); if (vista() === 'semana') { elegir(sumarDias(sel, 7 * d)); return; }
-  const [a, m] = sel.split('-').map(Number), n = new Date(a, m - 1 + d, 1, 12), k = clave(n.getTime()); elegir(k.slice(0, 7) === hoy.slice(0, 7) ? hoy : k);
+/** Qué día queda elegido al pasar de página: el mismo de la otra semana, o el 1 del otro mes (hoy, si es este mes). */
+function destino(d) {
+  const sel = elegido(), hoy = clave(); if (vista() === 'semana') return sumarDias(sel, 7 * d);
+  const [a, m] = sel.split('-').map(Number), k = clave(new Date(a, m - 1 + d, 1, 12).getTime()); return k.slice(0, 7) === hoy.slice(0, 7) ? hoy : k;
 }
+const mueve = (d) => elegir(destino(d));
 acciones['cal-mueve'] = (el) => mueve(+el.dataset.d);
 acciones['cal-dia'] = (el) => { elegir(el.dataset.k); vibrar(6); };
 acciones['cal-hoy'] = () => elegir(clave());
-acciones['cal-vista'] = () => { recordar('calVista', vista() === 'semana' ? 'mes' : 'semana'); pintarPronto(); };
+acciones['cal-vista'] = () => {
+  const r = document.querySelector('#app .pantalla:not(.sale) .cal-dias'); recordar('calVista', vista() === 'semana' ? 'mes' : 'semana');
+  if (r) r.dataset.clave = claveDias(elegido()); pintarPronto(); // es la misma rejilla: se pliega sobre la semana elegida en vez de cambiarse por otra
+};
 acciones['cal-nuevo'] = (el) => editarEvento(null, { fecha: el.dataset.k || elegido() });
 acciones['cal-foco'] = (el) => { if (!Foco.enFoco()) Foco.empezar({ fase: 'foco', libre: false, rama: el.dataset.rama || null, tarea: null }); nav.ir('hojas'); };
 acciones['cal-abrir'] = (el) => {

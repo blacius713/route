@@ -9,6 +9,7 @@ import * as D from '../datos.js';
 import * as F from '../logica/foco.js';
 import { lineas } from '../logica/captura.js';
 import { urgente } from '../logica/dudas.js';
+import { LEER } from '../logica/lectura.js';
 import { listaTareas } from './tareas.js';
 import { filaEvento } from './calendario.js';
 import { ayuda } from './raices.js';
@@ -18,8 +19,9 @@ const elDia = (t = Date.now()) => clave(t - 5 * 3600000);
 let hecho = null; // lo que se acaba de guardar
 
 function loDeHoy(dia) {
-  const l = [], foco = suma(((new Map(D.diasFoco()).get(dia) || {}).items || []), (x) => x.min), t = D.tareas().filter((x) => x.hecha && elDia(x.hecha) === dia), s = D.sesiones().find((x) => elDia(x.startedAt) === dia), m = suma(((new Map(D.diasMedita()).get(dia) || {}).items || []), (x) => x.min);
+  const l = [], foco = suma(((new Map(D.diasFoco()).get(dia) || {}).items || []).filter((x) => x.rama !== LEER), (x) => x.min), leido = D.ratosLeer().filter((x) => elDia(x.ini) === dia), lm = suma(leido, (x) => x.min), lp = suma(leido, (x) => x.pag), t = D.tareas().filter((x) => x.hecha && elDia(x.hecha) === dia), s = D.sesiones().find((x) => elDia(x.startedAt) === dia), m = suma(((new Map(D.diasMedita()).get(dia) || {}).items || []), (x) => x.min);
   if (foco) l.push(['reloj', F.minTxt(foco) + ' de foco', 'hojas']); if (t.length) l.push(['bien', t.length === 1 ? t[0].t : plural(t.length, 'tarea hecha', 'tareas hechas'), 'hojas']); if (s) l.push(['pesa', D.tipoTxt(s.type) + (s.endedAt ? ', ' + durTxt(s.endedAt - s.startedAt) : ''), 'tronco']); if (m) l.push(['viento', F.minTxt(m) + ' de calma', 'raices']);
+  if (leido.length) l.push(['libro', lm ? F.minTxt(lm) + ' de lectura' + (lp ? ', ' + plural(lp, 'página', 'páginas') : '') : lp ? plural(lp, 'página leída', 'páginas leídas') : 'Has leído', 'raices']);
   return l.length ? `<ul class="ci-hoy">${l.map(([i, x, p]) => `<li class="p-${p}">${ic(i, 19)}<span class="corta">${esc(x)}</span></li>`).join('')}</ul>` : '<p class="nota f15">Hoy no hay nada apuntado. También hay días así.</p>';
 }
 

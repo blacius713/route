@@ -5,14 +5,16 @@ import { esc, hhmm, plural } from '../nucleo/util.js';
 import { ic } from '../nucleo/iconos.js';
 import { hoja, rehoja, cerrarHoja, aviso, vibrar, interruptor, segmentos } from '../nucleo/ui.js';
 import { permisoAvisos } from '../nucleo/movil.js';
+import { cierra } from '../nucleo/movimiento.js';
 import * as nav from '../nucleo/nav.js';
 import * as D from '../datos.js';
 import * as F from '../logica/foco.js';
 import * as B from '../logica/bloqueo.js';
 import * as Foco from '../motor/foco.js';
 import * as Bloqueo from '../motor/bloqueo.js';
+import * as Avisos from '../motor/avisos.js';
 import { puedeCodigo, puedeNfc, leerCodigo, leerNfc } from '../nucleo/llave.js';
-import { relojHtml, relojTic } from './foco.js';
+import { relojHtml, relojTic, enLoQue } from './foco.js';
 import { ideaHtml } from './pausa.js';
 
 const llevas = () => Math.round(F.dedicado(Foco.foco()) / 60000);
@@ -30,7 +32,7 @@ pantallas.bloqueo = {
   get parte() { return enDescanso() ? 'cielo' : 'hojas'; }, clase: 'bloqueo',
   html() {
     if (!Bloqueo.cerrado()) return { ir: 'hojas', op: nav.ahora().pila.includes('hojas') ? { hasta: 'hojas' } : { reemplazar: true } };
-    const t = Foco.foco(), c = D.cfgFoco(), x = t.tarea && D.tareas().find((y) => y.id === t.tarea), r = D.rama(t.rama), duda = Bloqueo.porAclarar(), l = B.abiertas(c.apps, { chat: r && r.chat, android: Bloqueo.esAndroid });
+    const t = Foco.foco(), c = D.cfgFoco(), x = enLoQue(t), r = D.rama(t.rama), duda = Bloqueo.porAclarar(), l = B.abiertas(c.apps, { chat: r && r.chat, android: Bloqueo.esAndroid });
     if (enDescanso()) return descansoHtml(t, c, r); return `<h1 class="sr">Foco en marcha</h1>
     <div class="bl-cab"><span class="bl-pil">${ic(c.bloqueo === 'llave' ? 'llave' : 'candado', 15)}${t.libre ? (t.toques ? 'Buen momento para parar' : 'Hasta que termines') : 'Hasta las ' + hhmm(t.fin)}</span><button class="btn-ic llano" data-a="fo-son" aria-label="Sonido de fondo">${ic(c.sonido ? 'sonido' : 'mudo')}</button></div>
     <div class="bl-centro">${relojHtml(t, c)}<div class="bl-que">${x || r ? `<b class="corta">${esc(x ? x.t : r.nombre)}</b>${x && r ? `<span class="nota">${esc(r.nombre)}</span>` : ''}` : '<b>Una cosa. La que tienes delante.</b>'}</div></div>
@@ -40,7 +42,7 @@ pantallas.bloqueo = {
   },
   tic: relojTic,
   alEntrar() {
-    if (Date.now() - Foco.foco().ini < 1500) { const c = document.createElement('div'); c.className = 'bl-telon p-hojas'; c.innerHTML = '<i></i><i></i>'; document.body.append(c); setTimeout(() => c.remove(), 1300); } // dos hojas que se cierran
+    const p = document.querySelector('#app .pantalla:not(.sale)'); if (p && Date.now() - Foco.foco().ini < 1500) cierra(p);
   },
 };
 // Mantener pulsado. Se escucha en el documento: así da igual que la pantalla se repinte con el dedo puesto.
@@ -93,10 +95,11 @@ function cuerpo() {
   ${c.bloqueo === 'llave' ? `<button class="fila-b ${l ? '' : 'luz'}" data-a="bl-crea">${ic('llave')}<span class="col grow g2"><b class="f15">${l ? 'Cambiar la llave' : 'Crear la llave'}</b><span class="nota">${l ? (l.tipo === 'nfc' ? 'Es una pegatina NFC' : 'Es un código de barras') + ` · ${plural(Bloqueo.salidas(), 'salida', 'salidas')} de emergencia este mes` : 'Hasta que la crees, se sale manteniendo pulsado'}</span></span>${ic('sigue', 16)}</button>` : ''}
   ${c.bloqueo === 'no' ? '' : `<div class="col"><h3 class="etiq">Sigue abierto</h3><div class="fila envuelve" style="gap:8px">${Object.entries(B.APPS).map(([k, a]) => `<button class="chip ${on.includes(k) ? 'on' : ''}" aria-pressed="${on.includes(k)}" data-a="bl-app" data-k="${k}">${ic(a[2], 15)}${a[0]}</button>`).join('')}${on.filter((a) => a.u).map((a) => `<button class="chip on" aria-pressed="true" data-a="bl-app" data-k="${esc(a.u)}">${ic('enlace', 15)}${esc(a.n)}</button>`).join('')}<button class="chip" data-a="bl-otra">${ic('mas', 15)}Otra</button></div></div>
   <button class="fila-b" data-a="bl-real">${ic('candado')}<span class="col grow g2"><b class="f15">Cerrar las demás apps</b><span class="nota">${c.nativo ? 'Conectado con Route Bloqueo' : 'Hace falta una app en el móvil'}</span></span>${ic('sigue', 16)}</button>
-  ${permisoAvisos() === 'default' ? interruptor('fo-avisos', false, 'Avisarme si me voy', 'Una notificación sin ruido con lo que queda') : ''}`}`;
+  ${permisoAvisos() === 'default' ? interruptor('bl-avisos', false, 'Avisarme si me voy', 'Una notificación sin ruido con lo que queda') : ''}`}`;
 }
 export const ajustesBloqueo = () => hoja(cuerpo(), { parte: 'hojas' });
 acciones['bl-ajustes'] = ajustesBloqueo;
+acciones['bl-avisos'] = async () => { const s = await Avisos.encender(); aviso(['abierta', 'total'].includes(s) ? 'Listo: te aviso si te vas.' : s === 'negado' ? 'Android los tiene bloqueados. Mira cómo activarlos en Ajustes → Avisos.' : 'Sin avisos por ahora.'); if (nav.hayHoja()) rehoja(cuerpo()); };
 acciones['bl-nivel'] = (el) => { D.ajustarFoco('bloqueo', el.dataset.v); vibrar(8); rehoja(cuerpo()); };
 acciones['bl-app'] = (el) => { const k = el.dataset.k, l = D.cfgFoco().apps || [], es = (a) => a === k || (a && a.u === k); if (!l.some(es) && l.length >= 5) { aviso('Con cinco ya hay bastante abierto. Quita una antes.'); return; } D.ajustarFoco('apps', l.some(es) ? l.filter((a) => !es(a)) : [...l, k]); rehoja(cuerpo()); };
 acciones['bl-otra'] = () => hoja(`<form data-f="bl-otra" class="col p-hojas" style="gap:14px"><h2 class="t2">Otra que haga falta</h2><input class="campo" id="blo-n" placeholder="Nombre: campus virtual, apuntes…" aria-label="Nombre" autocomplete="off" autofocus><input class="campo" id="blo-u" type="url" inputmode="url" placeholder="Enlace: https://…" aria-label="Enlace" autocomplete="off" enterkeyhint="done"><button class="btn btn-acc" type="submit">Añadir</button></form>`, { parte: 'hojas' });

@@ -3,7 +3,7 @@
 import { clave, sumarDias, diaSemana, suma } from '../nucleo/util.js';
 
 /** Intensidad de 0 a 3 por día. `dias` va de hoy (0) a hace seis días (6); `entrenos` trae uno más, para saber qué hubo justo antes. */
-export function vida({ foco, tareas, entrenos, medita, dudas, libres = [] }, hoy = clave()) {
+export function vida({ foco, tareas, entrenos, medita, dudas, leido = new Set(), libres = [] }, hoy = clave()) {
   const f = new Map(foco), m = new Map(medita), dias = Array.from({ length: 7 }, (_, i) => sumarDias(hoy, -i));
   const hechas = {}, tocadas = {};
   for (const t of tareas) if (t.hecha) { const k = clave(t.hecha); hechas[k] = (hechas[k] || 0) + 1; }
@@ -17,7 +17,7 @@ export function vida({ foco, tareas, entrenos, medita, dudas, libres = [] }, hoy
     productivos: hojas.filter((v) => v > 0).length,
     // descansar el día después de entrenar es parte del plan: brilla suave
     tronco: dias.map((_, i) => (entrenos[i] > 0 ? 3 : entrenos[i + 1] > 0 ? 1 : 0)),
-    raices: dias.map((k) => { const v = min(m, k); return Math.min(3, (v >= 5 ? 2 : v > 0 ? 1 : 0) + (tocadas[k] ? 1 : 0)); }),
+    raices: dias.map((k) => { const v = min(m, k); return Math.min(3, (v >= 5 ? 2 : v > 0 ? 1 : 0) + (tocadas[k] ? 1 : 0) + (leido.has(k) ? 1 : 0)); }),
   };
 }
 export const activos = (a) => a.filter((v) => v > 0).length;

@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { nube, cargar, deBase } from './nube.mjs';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..', '..'), PUERTO = +process.argv[2] || 8900, VIEJA = process.argv[3] || '';
-const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
+const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
 const CODIGO = { 2: readFileSync(join(RAIZ, 'servidor/Code.gs'), 'utf8') }; const v1 = VIEJA && join(VIEJA, 'servidor/Code.gs'); if (v1 && existsSync(v1)) CODIGO[1] = readFileSync(v1, 'utf8');
 const nubes = new Map(), sinRed = new Set(); let raiz = VIEJA || RAIZ; const parches = new Map(); // archivo -> texto: para probar una versión nueva
 

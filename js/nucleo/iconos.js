@@ -65,4 +65,4 @@ const TRAZOS = 'M50 34 L50 14 M63.9 42 L81.2 32 M63.9 58 L81.2 68 M50 66 L50 86 
 const PUNTAS = 'M50 14 l0 0 M81.2 32 l0 0 M81.2 68 l0 0 M50 86 l0 0 M18.8 68 l0 0 M18.8 32 l0 0 M70.8 28.4 l0 0 M79.1 57.3 l0 0 M58.3 78.8 l0 0 M29.2 71.6 l0 0 M20.9 42.7 l0 0 M41.7 21.2 l0 0';
 export const emblema = (t) => `<svg class="emblema" width="${t}" height="${t}" viewBox="0 0 100 100" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   <path d="${TRAZOS}" stroke="var(--a30)" stroke-width="1.8"/><path class="corriente" d="${TRAZOS}" stroke="var(--core)" stroke-width="1.8" stroke-dasharray="5 35"/>
-  <path class="parpadea" d="${PUNTAS}" stroke="var(--acc)" stroke-width="4"/><path d="M50 34 L63.9 42 L63.9 58 L50 66 L36.1 58 L36.1 42 Z" stroke="var(--acc)" stroke-width="2.2" fill="#0B0B0B"/><circle class="late" cx="50" cy="50" r="7" fill="var(--acc)"/></svg>`;
+  <path class="parpadea" d="${PUNTAS}" stroke="var(--acc)" stroke-width="4"/><path d="M50 34 L63.9 42 L63.9 58 L50 66 L36.1 58 L36.1 42 Z" stroke="var(--acc)" stroke-width="2.2" fill="var(--bg)"/><circle class="late" cx="50" cy="50" r="7" fill="var(--acc)"/></svg>`;

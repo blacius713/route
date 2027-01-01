@@ -3,11 +3,11 @@ import * as F from '../logica/foco.js';
 import * as D from '../datos.js';
 import { recuerda, recordar } from '../nucleo/memoria.js';
 import { sonar, ponerFondo, quitarFondo, fondoPuesto, volumenFondo, despertarAudio } from '../nucleo/sonido.js';
-import { pantallaEncendida, notificar, quitarAviso } from '../nucleo/movil.js';
+import { pantallaEncendida, quitarAviso } from '../nucleo/movil.js';
 import { pintarPronto } from '../nucleo/pintar.js';
 import { vibrar } from '../nucleo/ui.js';
 import { cuenta } from '../logica/bloqueo.js';
-import { IDEAS, elegir } from '../logica/pausa.js';
+import { elegir } from '../logica/pausa.js';
 
 export const foco = () => recuerda('foco') || F.parado();
 export const enMarcha = () => foco().estado !== 'parado';
@@ -18,10 +18,12 @@ export const reciente = () => recuerda('focoHecho');
 export const olvidarReciente = () => { recordar('focoHecho', null); pintarPronto(); };
 export const cambiarReciente = (parche) => { const r = reciente(); if (r) { recordar('focoHecho', { ...r, ...parche }); pintarPronto(); } };
 
-let oyente = null;
+let oyente = null, mueve = () => {};
 /** Avisa cada vez que el temporizador arranca, para o cambia de duración. */
 export const alCambiar = (f) => { oyente = f; };
-function poner(t) { recordar('foco', t); efectos(); if (oyente) oyente(t); pintarPronto(); }
+/** Lo mismo, y también cuando pasa él solo de una fase a la siguiente. */
+export const alMover = (f) => { mueve = f; };
+function poner(t) { recordar('foco', t); efectos(); if (oyente) oyente(t); mueve(); pintarPronto(); }
 /** Pone o quita sonido y pantalla encendida según lo que esté pasando. */
 export function efectos() {
   const t = foco(), c = D.cfgFoco(), corre = t.estado === 'corriendo';
@@ -72,16 +74,15 @@ function acabar(ahora, aMano) {
     n = F.empezar(c, { ...sigue, ...de }, tarde ? t.fin : ahora); if (n.fin > ahora) n = conIdea(n); else { luego = F.siguiente(n, c); n = null; } // con la app cerrada, el descanso también puede haber pasado ya
   }
   if (!aMano && !tarde) {
-    if (c.campana) sonar(t.fase === 'foco' ? 'foco' : 'descanso'); vibrar(t.fase === 'foco' ? [160, 90, 160, 90, 240] : [120, 80, 120]);
-    notificar(t.fase === 'foco' ? 'Foco terminado: ' + (registro ? registro.min : 0) + ' min' : 'Se acabó el descanso', { cuerpo: t.fase !== 'foco' ? (n ? 'Empieza el siguiente.' : '¿Otro foco?') : `Descansa ${Math.round(n.dur / 60000)} minutos.${n.idea ? ' ' + IDEAS[n.idea].t + '.' : ''}`, ruta: 'hojas', etiqueta: 'foco' });
+    if (c.campana) sonar(t.fase === 'foco' ? 'foco' : 'descanso'); vibrar(t.fase === 'foco' ? [160, 90, 160, 90, 240] : [120, 80, 120]); // si no lo estás mirando, la notificación la saca motor/avisos.js
   }
-  if (n) { recordar('foco', n); efectos(); pintarPronto(); return; }
+  if (n) { recordar('foco', n); efectos(); mueve(); pintarPronto(); return; }
   poner({ ...F.parado(luego.fase, luego.ciclo), ...de, ...(t.libre && registro ? { dura: F.descansoLibre(registro.min) } : {}) }); // tras un rato libre, el descanso va en proporción
 }
 /** Sin límite de tiempo no hay campana: cada 50 minutos, un toque para que pares cuando te venga bien. */
 const RATO = 50; function rato(t, ahora) {
   const lleva = F.dedicado(t, ahora) / 60000, n = Math.floor(lleva / RATO); if (n <= (t.toques || 0)) return; recordar('foco', { ...t, toques: n }); pintarPronto(); if (lleva - n * RATO > 1.5) return; // la app estaba cerrada: a destiempo no suena
-  if (D.cfgFoco().campana) sonar('descanso'); vibrar([70, 60, 70]); notificar('Llevas ' + F.minTxt(n * RATO), { cuerpo: 'Cuando acabes lo que tienes entre manos, para un poco.', ruta: 'hojas', etiqueta: 'foco' });
+  if (D.cfgFoco().campana) sonar('descanso'); vibrar([70, 60, 70]);
 }
 /** Cada segundo y al volver a la app. */
 export function latido(ahora = Date.now()) { const t = foco(); if (F.vencido(t, ahora)) acabar(ahora, false); else if (t.libre && t.estado === 'corriendo') rato(t, ahora); }

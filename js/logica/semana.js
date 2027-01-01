@@ -7,10 +7,10 @@ export function tocaRepasar(ultimo, ahora = Date.now()) {
   const hoy = clave(ahora), d = diaSemana(hoy), h = new Date(ahora).getHours(), l = d === 0 && h >= 17 ? lunesDe(hoy) : d === 1 && h < 14 ? sumarDias(hoy, -7) : null; return l && ultimo !== l ? l : null;
 }
 /** Lo hecho en los siete días que acaban hace `atras` días. */
-export function hecho({ sesiones = [], foco = [], tareas = [], medita = [], dudas = [] }, hoy = clave(), atras = 0) {
+export function hecho({ sesiones = [], foco = [], tareas = [], medita = [], dudas = [], lectura = [] }, hoy = clave(), atras = 0) {
   const fin = sumarDias(hoy, -atras), ini = sumarDias(fin, -6), en = (k) => k >= ini && k <= fin, items = (l) => [...l].filter(([k]) => en(k)).flatMap(([, d]) => (d && d.items) || []);
   const con = items(foco).filter((x) => x.despistes !== undefined); // solo los focos hechos con bloqueo dicen algo de los despistes
-  return { cerrados: con.length, limpios: con.filter((x) => !x.despistes).length, entrenos: sesiones.filter((s) => en(clave(s.startedAt))).length, foco: suma(items(foco), (x) => x.min), tareas: tareas.filter((t) => t.hecha && en(clave(t.hecha))).length, calma: suma(items(medita), (x) => x.min), dudas: dudas.filter((d) => d.tratada && en(clave(d.tratada))).length };
+  return { cerrados: con.length, limpios: con.filter((x) => !x.despistes).length, entrenos: sesiones.filter((s) => en(clave(s.startedAt))).length, foco: suma(items(foco), (x) => x.min), tareas: tareas.filter((t) => t.hecha && en(clave(t.hecha))).length, calma: suma(items(medita), (x) => x.min), lectura: new Set(lectura.map((x) => clave(x.ini)).filter(en)).size, dudas: dudas.filter((d) => d.tratada && en(clave(d.tratada))).length };
 }
 /** Pasos al día, de media, en los siete días completos que acabaron ayer (o hace `atras` más). Con menos de cuatro no se dice nada. */
 export function pasosMedios(pasosDe, hoy = clave(), atras = 0) { const l = Array.from({ length: 7 }, (_, i) => +pasosDe(sumarDias(hoy, -1 - atras - i)) || 0).filter((n) => n > 0); return l.length < 4 ? null : Math.round(media(l) / 100) * 100; }

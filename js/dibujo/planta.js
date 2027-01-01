@@ -1,30 +1,11 @@
 // La planta en la pantalla. Se pinta una vez, en otro hilo, y se guarda en capas (hojas de atrás, tronco y raíces, hojas de delante): moverla no cuesta nada,
-// porque el móvil solo desplaza las capas. Encima, una capa pequeña lleva la savia y las luciérnagas. Cómo se dibuja está en pintor.js.
+// porque el móvil solo desplaza las capas. Encima, una capa pequeña lleva la savia y las luciérnagas. Cómo se dibuja está en botanica.js (y, la de neón, en pintor.js).
 import { ALTO, azar } from './arbol.js';
 import { suave } from './color.js';
-import { colorDe } from '../nucleo/tema.js';
+import { pide, finura } from './hilo.js';
+import { estiloDe, pinturas } from '../nucleo/tema.js';
 
 const mix = (a, b, t) => a + (b - a) * t;
-
-// ---------- el hilo que pinta ----------
-let obrero = null, sinObrero = false, cuenta = 0, descanso = 0; const esperan = new Map();
-/** Si el otro hilo no arranca, falla o se atasca, se acabó: desde ahí se pinta aquí, que tarda lo mismo pero deja la pantalla quieta mientras. */
-function sinEl() { sinObrero = true; if (obrero) obrero.terminate(); obrero = null; for (const f of esperan.values()) f(null); esperan.clear(); }
-function llama() {
-  const w = new Worker(new URL('./obrero.js', import.meta.url), { type: 'module' });
-  w.onerror = w.onmessageerror = (e) => { if (e.preventDefault) e.preventDefault(); sinEl(); };
-  w.onmessage = ({ data }) => {
-    const f = esperan.get(data.n); esperan.delete(data.n); if (data.error) { console.warn('La planta, en su hilo:', data.error); return sinEl(), f && f(null); } if (f) f(data.r);
-    clearTimeout(descanso); descanso = setTimeout(() => { if (!esperan.size && obrero) { obrero.terminate(); obrero = null; } }, 20000); // no se queda ocupando memoria
-  }; return w;
-}
-function pide(datos) {
-  const aqui = () => import('./pintor.js').then((m) => m.pinta(datos)); if (sinObrero || typeof Worker !== 'function' || typeof OffscreenCanvas !== 'function') return aqui();
-  return new Promise((bien) => {
-    const n = ++cuenta; esperan.set(n, bien); setTimeout(() => { if (esperan.has(n)) sinEl(); }, 15000);
-    try { obrero = obrero || llama(); obrero.postMessage({ n, datos }); } catch (e) { sinEl(); }
-  }).then((r) => r || aqui());
-}
 
 // ---------- la savia y las luciérnagas ----------
 let apagar = () => {};
@@ -58,12 +39,12 @@ function enLienzo({ c, clase, y0, alto, op }, W) { const v = document.createElem
  * `marcha` dice qué hay en marcha ('hojas', 'tronco' o nada).
  */
 export function montar(cont, datos, { brota = false, marcha = '' } = {}) {
-  const { st, ...resto } = datos, quieta = matchMedia('(prefers-reduced-motion:reduce)').matches, savia = st.neon !== false && !quieta, aire = st.bg !== false && !quieta;
-  const pedido = { ...resto, colores: ['hojas', 'tronco', 'raices'].map((p) => colorDe(p, st)), level: st.level, d: Math.min(2.6, Math.max(1.5, window.devicePixelRatio || 1)) }, firma = JSON.stringify(pedido), puesta = firma + savia + aire;
+  const { st, ...resto } = datos, estilo = estiloDe(st), quieta = matchMedia('(prefers-reduced-motion:reduce)').matches, savia = st.neon !== false && !quieta && estilo !== 'dia', aire = st.bg !== false && !quieta && ['noche', 'neon'].includes(estilo), mece = st.bg !== false && !quieta && estilo !== 'acero'; // sobre papel no hay luces, y el metal no se mece
+  const pedido = { que: 'planta', ...resto, estilo, colores: pinturas(st), level: estilo === 'neon' ? st.level : 1, d: finura() }, firma = JSON.stringify(pedido), puesta = firma + savia + aire + mece;
   if (brota) porBrotar = true; if (cont.dataset.marcha !== marcha) cont.dataset.marcha = marcha; if (cont.puesta === puesta) return cont.lista; cont.puesta = puesta;
   const pon = (mismas) => {
     if (cont.puesta !== puesta || !cont.isConnected) return; const habia = [...cont.querySelectorAll('.pl')], n = document.createElement('div'), entra = habia.length && !mismas ? 'relevo' : !habia.length && porBrotar ? 'brota' : ''; porBrotar = false;
-    n.className = 'pl ' + entra; n.style.setProperty('--pie', guardada.A.y0 + ALTO + 'px'); n.append(...guardada.capas); cont.append(n); const fin = () => { n.classList.remove('brota', 'relevo'); habia.forEach((q) => q.remove()); }; if (entra) setTimeout(fin, entra === 'brota' ? 1600 : 900); else fin(); // con reloj y no con «animationend», que no llega si el móvil tiene las animaciones quitadas
+    n.className = 'pl ' + (mece ? 'mece ' : '') + entra; n.style.setProperty('--pie', guardada.A.y0 + ALTO + 'px'); n.append(...guardada.capas); cont.append(n); const fin = () => { n.classList.remove('brota', 'relevo'); habia.forEach((q) => q.remove()); }; if (entra) setTimeout(fin, entra === 'brota' ? 1600 : 900); else fin(); // con reloj y no con «animationend», que no llega si el móvil tiene las animaciones quitadas
     if (savia || aire) { const v = document.createElement('canvas'); v.className = 'pl-c viva'; v.style.cssText = `top:${-ALTO}px;width:${datos.W}px;height:${guardada.A.H + ALTO}px`; n.append(v); animar(v, cont, guardada, { savia, aire }); } else apagar();
   };
   if (guardada && guardada.firma === firma) { pon(true); return (cont.lista = Promise.resolve()); }

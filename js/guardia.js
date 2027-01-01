@@ -1,6 +1,7 @@
 // Si la app no llega a arrancar (una actualización a medias, por ejemplo), aquí hay una salida.
 // Va aparte y sin módulos para que funcione aunque falle todo lo demás. No toca los datos.
 (function () {
+  try { var e = (localStorage.getItem('route.estilo') || '').split('#'); if (e[1]) { document.documentElement.setAttribute('data-estilo', e[0]); document.querySelector('meta[name=theme-color]').content = '#' + e[1]; } } catch (x) {} // el estilo elegido, antes de pintar nada
   var letra = document.getElementById('letra'); if (letra) { letra.onload = function () { letra.media = 'all'; }; if (letra.sheet) letra.media = 'all'; } // la letra no frena el arranque
   function rescate(motivo) {
     if (window.routeListo) return;

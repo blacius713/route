@@ -45,14 +45,14 @@ export function fusionarEntreno(base, local, remoto) {
 }
 
 /** ¿Este documento se puede fusionar, o gana el último que escribe? */
-export const fusionable = (ruta) => /^(state\/(current|deleted)|foco\/|medita\/|archivo\/|ramas\/|rumbo\/|repaso\/|settings\/|templates\/|dudas\/|tareas\/|agenda\/|bandeja\/|sessions\/)/.test(ruta);
+export const fusionable = (ruta) => /^(state\/(current|deleted)|foco\/|medita\/|lectura\/|libros\/|archivo\/|ramas\/|rumbo\/|repaso\/|settings\/|templates\/|dudas\/|tareas\/|agenda\/|bandeja\/|sessions\/)/.test(ruta);
 
 export function fusionar(ruta, base, local, remoto) {
   if (remoto === undefined || igual(base, remoto)) return local;
   if (ruta === 'state/current') return fusionarEntreno(base, local, remoto);
   if (ruta === 'state/deleted') return { ids: [...new Set([...(remoto.ids || []), ...(local.ids || [])])].slice(-800) };
-  if (/^(foco|medita|archivo)\//.test(ruta)) return { ...tresVias(base, local, remoto), items: fusionarLista((base || {}).items, local.items, remoto.items) };
-  if (ruta === 'ramas/all' || ruta === 'rumbo/all') return { ...tresVias(base, local, remoto), lista: fusionarLista((base || {}).lista, local.lista, remoto.lista) };
+  if (/^(foco|medita|lectura|archivo)\//.test(ruta)) return { ...tresVias(base, local, remoto), items: fusionarLista((base || {}).items, local.items, remoto.items) };
+  if (ruta === 'ramas/all' || ruta === 'rumbo/all' || ruta === 'libros/all') return { ...tresVias(base, local, remoto), lista: fusionarLista((base || {}).lista, local.lista, remoto.lista) };
   if (ruta === 'bandeja/vistos') return { ids: { ...(remoto.ids || {}), ...(local.ids || {}) } };
   return fusionable(ruta) ? tresVias(base, local, remoto) : local;
 }

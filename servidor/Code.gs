@@ -3,8 +3,8 @@
  *
  * Cómo se instala: docs/SERVIDOR.md. En corto: pegar este archivo con el ID de tu hoja y appsscript.json, ejecutar configurar()
  * y publicar una versión nueva de la MISMA implementación, para que la dirección no cambie.
- * La app funciona también con la versión 1. Esta añade: solo se baja lo que ha cambiado, tu Google Calendar dentro de Route,
- * lo que apuntas en Route copiado a Google (que es quien puede avisarte) y la pestaña Bandeja para tus chats.
+ * La app funciona también con la versión 1. Esta añade: solo se baja lo que ha cambiado, tu Google Calendar dentro de Route, lo que
+ * apuntas en Route copiado a Google, los avisos con la app cerrada y la pestaña Bandeja para tus chats.
  *
  * Propiedad del script ROUTE_TOKEN: la clave que usa la app. La crea configurar() y no se escribe en ningún otro sitio.
  */
@@ -33,6 +33,7 @@ function configurar() {
   hueco_(hoja_(DB, DB_CAB), 3000);
   try { Logger.log('Google Calendar: ' + conCerrojo_(function () { calRoute_(false); return copiarAgenda_(leerDb_()); }) + ' cosas copiadas al calendario «' + CAL + '».'); }
   catch (e) { Logger.log('Google Calendar, sin conectar: ' + e.message); }
+  try { claves_(); if (moviles_().length) reloj_(true); Logger.log('Avisos: preparados. Se encienden en la app, en Ajustes.'); } catch (e) { Logger.log('Avisos, sin preparar: ' + e.message); }
   Logger.log('Listo. Falta publicar una versión nueva de la implementación.');
 }
 
@@ -52,9 +53,12 @@ const ACCIONES = {
   values: function (p) { return { values: valores_(p.range) }; },
   peticion: function (p) { return conCerrojo_(function () { peticion_(String(p.id || ''), String(p.texto || '')); return {}; }); },
   agenda: function (p) { try { return agenda_(p.desde, p.hasta); } catch (e) { console.warn('calendario', e); throw new Error('calendario'); } },
+  avisos: function (p) { return avisos_(p); },
+  avisa: function () { avisar_(Date.now() + ESPERA); return {}; },
   impactos: function () { return { filas: impactos_() }; }
 };
 function handle_(p) {
+  if (p.action === 'luego') return out_({ ok: luego_(p) }); // lo único que se puede pedir sin la clave: lo pulsa el propio aviso, y solo mueve una hora
   const tok = PropertiesService.getScriptProperties().getProperty('ROUTE_TOKEN');
   if (!tok || p.token !== tok) return out_({ ok: false, error: 'token' });
   if (!Object.prototype.hasOwnProperty.call(ACCIONES, p.action)) return out_({ ok: false, error: 'action' });
@@ -252,15 +256,117 @@ function crearCopia_(cal, e) {
   if (e.hora) return cal.createEvent(e.titulo, ini, fin, op);
   return e.hasta && e.hasta > e.fecha ? cal.createAllDayEvent(e.titulo, ini, cuando_(sumarDias_(e.hasta, 1)), op) : cal.createAllDayEvent(e.titulo, ini, op);
 }
-/** Avisos (en minutos antes) y color de cada tipo. En lo de todo el día se cuenta desde las doce de la noche: 240 es a las ocho de la tarde de la víspera.
-    Lo corto, como un paseo, avisa justo antes: cinco minutos es lo mínimo que deja Google. */
+/** Avisos (en minutos antes) y color de cada tipo. «v» es la víspera a las ocho de la tarde y «m», ese día a las nueve, que en Google no se puede
+    poner para algo de todo el día. Cinco minutos es lo mínimo que deja. Las mismas reglas que js/logica/avisos.js.
+    Si Route ya avisa por su cuenta, aquí no hace falta repetirlo; salvo un examen, que es mejor que suene dos veces que ninguna. */
 function vestir_(x, e) {
-  const C = CalendarApp.EventColor, T = { estudio: [[10], C.GREEN], examen: [[1440, 120], C.RED], reunion: [[60, 10], C.BLUE], entreno: [[30], C.ORANGE], otro: [[30], C.MAUVE] }, t = T[e.tipo] || T.otro, dura = e.hora && e.fin ? (cuando_(e.fecha, e.fin) - cuando_(e.fecha, e.hora)) / 60000 : 0, breve = t === T.otro && dura > 0 && dura <= 20;
-  try { x.setColor(t[1]); x.removeAllReminders(); (breve ? [5] : e.hora ? t[0] : e.tipo === 'examen' ? [240] : []).forEach(function (m) { x.addPopupReminder(m); }); } catch (err) { console.warn('avisos', err); }
+  const C = CalendarApp.EventColor, T = { estudio: [['10'], C.GREEN], examen: [['v', '120'], C.RED], reunion: [['30'], C.BLUE], entreno: [['30'], C.ORANGE], otro: [['10'], C.MAUVE] }, t = T[e.tipo] || T.otro, dura = e.hora && e.fin ? (cuando_(e.fecha, e.fin) - cuando_(e.fecha, e.hora)) / 60000 : 0;
+  const serie = !e.hora ? (e.tipo === 'examen' ? ['v'] : []) : t === T.otro && dura > 0 && dura <= 20 ? ['0'] : t[0], quiero = e.tipo !== 'examen' && moviles_().length ? [] : e.av || serie;
+  const min = quiero.map(function (c) { return c === 'v' ? 240 + (e.hora ? hm_(e.hora) : 0) : c === 'm' ? NaN : Math.max(5, +c); }).filter(function (m) { return !isNaN(m); });
+  try { x.setColor(t[1]); x.removeAllReminders(); min.slice(0, 5).forEach(function (m) { x.addPopupReminder(m); }); } catch (err) { console.warn('avisos', err); }
+}
+/** Al encender o apagar los avisos de Route, las copias que ya había cambian de quién avisa. */
+function revestir_() {
+  const h = ss_().getSheetByName(COP), n = h ? h.getLastRow() : 0, cal = n > 1 && calRoute_(false); if (!cal) return; const db = leerDb_(), hoy = diaDe_(Date.now());
+  h.getRange(2, 1, n - 1, 4).getDisplayValues().forEach(function (r) {
+    const e = dato_(db.mapa['agenda/' + r[0]]); if (!e || (e.rep ? e.rep.hasta && e.rep.hasta < hoy : (e.hasta || e.fecha) < hoy)) return;
+    try { const x = r[3] === 'sí' ? cal.getEventSeriesById(r[2]) : cal.getEventById(r[2]); if (x) vestir_(x, e); } catch (err) { console.warn('avisos', err); }
+  });
 }
 function borrarCopia_(cal, x) {
   try { const v = cal && (x.serie ? cal.getEventSeriesById(x.evento) : cal.getEventById(x.evento)); if (v) { if (x.serie) v.deleteEventSeries(); else v.deleteEvent(); } }
   catch (e) { console.warn('ya no estaba', e); } // borrado a mano en Google
+}
+
+// ---------- avisos con la app cerrada ----------
+// Una web no puede despertarse sola. El navegador da una dirección a la que llamar y esto llama a su hora. De cada móvil solo se guarda esa
+// dirección y a qué horas toca: qué dice cada aviso no sale nunca del móvil. Todo vive en las propiedades del script, no en la hoja.
+const AV = 'AVISOS', ESPERA = 330000; // una petición de Google aguanta seis minutos: hasta cinco y medio, se espera dentro
+const SERVICIOS = /^https:\/\/([\w-]+\.)*(googleapis\.com|mozilla\.com|windows\.com|push\.apple\.com)\//;
+function moviles_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty(AV) || '[]'); } catch (e) { return []; } }
+function guardaMoviles_(l) { PropertiesService.getScriptProperties().setProperty(AV, JSON.stringify(l)); }
+/** La app manda la lista entera de horas (en segundos) cada vez que cambia. Sin móvil, solo devuelve la clave pública que hace falta para apuntarse. */
+function avisos_(p) {
+  const d = p.d, c = claves_(); if (!d || !d.id) return { clave: c.k }; if (!SERVICIOS.test(String(d.e))) throw new Error('direccion');
+  const horas = (p.h || []).map(Number).filter(function (t) { return t > 1e9 && t < 1e11; }).sort(function (a, b) { return a - b; }).slice(0, 60);
+  const antes = conCerrojo_(function () { const l = moviles_(), otros = l.filter(function (m) { return m.id !== d.id && m.e !== d.e; }); guardaMoviles_((p.quita ? [] : [{ id: String(d.id), e: String(d.e), w: String(d.w || ''), h: horas }]).concat(otros).slice(0, 5)); return l.length; });
+  const ahora = moviles_().length; if (p.mira || !ahora) reloj_(ahora > 0); if (!antes !== !ahora) { if (ahora) PropertiesService.getScriptProperties().setProperty('AV_REVESTIR', '1'); else try { revestir_(); } catch (e) { console.warn('calendario', e); } }
+  return { clave: c.k };
+}
+/** «En diez minutos», pulsado en el propio aviso. Lo manda el navegador, que no tiene la clave de la hoja: vale con el identificador del móvil, que solo saben los dos. */
+function luego_(p) {
+  const t = +p.t, s = Date.now() / 1000; if (!p.d || !(t > s && t < s + 2 * 86400)) return false;
+  const bien = conCerrojo_(function () { const l = moviles_(), m = l.filter(function (x) { return x.id === p.d; })[0]; if (!m) return false; m.h = m.h.concat(t).sort(function (a, b) { return a - b; }).slice(0, 60); guardaMoviles_(l); return true; });
+  if (bien && t - s < ESPERA / 1000) avisar_(Date.now() + ESPERA); return bien;
+}
+/** El despertador: Google ejecuta despertar() cada cinco minutos, y solo existe mientras haya algún móvil al que avisar. */
+function reloj_(si) {
+  const l = ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'despertar'; });
+  if (si && !l.length) ScriptApp.newTrigger('despertar').timeBased().everyMinutes(5).create(); if (!si) l.forEach(function (t) { ScriptApp.deleteTrigger(t); });
+}
+/** Lo llama Google. Si algo toca antes de la próxima vez, espera despierto para que llegue en punto; con 40 minutos de espera al día, deja de apurar (Google da 90 en total). */
+function despertar() {
+  const p = PropertiesService.getScriptProperties(), t0 = Date.now(), hoy = diaDe_(t0), g = (p.getProperty('AV_GASTO') || '').split(' '), ya = g[0] === hoy ? +g[1] : 0;
+  if (p.getProperty('AV_REVESTIR')) { p.deleteProperty('AV_REVESTIR'); try { revestir_(); } catch (e) { console.warn('calendario', e); } }
+  avisar_(t0 + (ya < 2400 ? 315000 : 1000)); const s = Math.round((Date.now() - t0) / 1000); if (s > 5) p.setProperty('AV_GASTO', hoy + ' ' + (ya + s));
+}
+/** Llama a los móviles que toque, y a los que vaya tocando hasta `tope`. Dos ejecuciones a la vez no se pisan: la hora se quita de la lista antes de llamar. */
+function avisar_(tope) {
+  for (let i = 0; i < 30; i++) {
+    const t = Math.min.apply(null, moviles_().map(function (m) { return m.h.length ? m.h[0] * 1000 : Infinity; }).concat(Infinity)); if (!(t <= tope)) return;
+    const falta = t - Date.now(); if (falta > 0) Utilities.sleep(Math.min(falta, 290000)); // de una vez, Google no deja dormir más de cinco minutos
+    const va = conCerrojo_(function () { const s = Date.now() / 1000 + 1, l = moviles_(), a = l.filter(function (m) { return m.h.length && m.h[0] <= s; }); a.forEach(function (m) { m.h = m.h.filter(function (h) { return h > s; }); }); if (a.length) guardaMoviles_(l); return a; });
+    va.forEach(llamar_);
+  }
+}
+function llamar_(m) {
+  let c = 0; for (let i = 0; i < 2 && (c === 0 || c === 429 || c >= 500); i++) {
+    if (i) Utilities.sleep(4000);
+    try { c = UrlFetchApp.fetch(m.e, { method: 'post', contentType: 'application/octet-stream', payload: '', headers: { Authorization: pase_(m), TTL: '14400', Urgency: 'high' }, muteHttpExceptions: true }).getResponseCode(); } catch (e) { console.warn('avisos', e); }
+  }
+  if (c === 404 || c === 410) conCerrojo_(function () { guardaMoviles_(moviles_().filter(function (x) { return x.e !== m.e; })); }); // desinstalada, o sin permiso
+  else if (c < 200 || c > 299) console.warn('avisos: el servicio contesta ' + c);
+}
+
+// La llamada va firmada (RFC 8292) con ECDSA P-256. Apps Script no trae esa firma: aquí está hecha con números enteros grandes.
+/** El par de claves de este servidor. Se crea la primera vez y no sale de aquí; la pública es la que usa el móvil para apuntarse. */
+function claves_() {
+  const p = PropertiesService.getScriptProperties(), lee = function () { return p.getProperty('AV_CLAVE'); };
+  const c = (lee() || conCerrojo_(function () {
+    if (lee()) return lee(); const C = curva_(), azar = [0, 1, 2, 3].map(function () { return Utilities.getUuid(); }).join(''), d = C.m(BigInt('0x' + hex_(sha_(bytes_(azar)))), C.N - BigInt(1)) + BigInt(1), q = C.por(d), v = h64_(d) + ' ' + b64_(deHex_('04' + h64_(q[0]) + h64_(q[1]))); p.setProperty('AV_CLAVE', v); return v;
+  })).split(' '); return { d: BigInt('0x' + c[0]), k: c[1] };
+}
+function pase_(m) {
+  const c = claves_(), t = function (o) { return b64_(bytes_(JSON.stringify(o))); }, x = t({ typ: 'JWT', alg: 'ES256' }) + '.' + t({ aud: /^https:\/\/[^/]+/.exec(m.e)[0], exp: Math.floor(Date.now() / 1000) + 43200, sub: m.w }); return 'vapid t=' + x + '.' + firmar_(x, c.d) + ', k=' + c.k;
+}
+function bytes_(txt) { return txt.split('').map(function (c) { return c.charCodeAt(0) & 127; }); }
+function hex_(b) { return b.map(function (x) { return ('0' + (x & 255).toString(16)).slice(-2); }).join(''); } // los bytes de Google van de −128 a 127
+function deHex_(h) { const l = []; for (let i = 0; i < h.length; i += 2) { const x = parseInt(h.slice(i, i + 2), 16); l.push(x > 127 ? x - 256 : x); } return l; }
+function h64_(n) { return ('0'.repeat(64) + n.toString(16)).slice(-64); }
+function b64_(b) { return Utilities.base64EncodeWebSafe(b).replace(/=+$/, ''); }
+function sha_(b) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, b); }
+function hmac_(k, b) { return Utilities.computeHmacSha256Signature(b, k); }
+/** La curva P-256, lo justo: multiplicar el punto de partida por un número. En coordenadas de Jacobi, para dividir una sola vez al final. */
+function curva_() {
+  const B = function (x) { return BigInt(x); }, O = B(0), I = B(1), P = B('0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff'), N = B('0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551');
+  const G = [B('0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296'), B('0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5'), I], m = function (a, n) { const r = a % n; return r < O ? r + n : r; }, q = function (a) { return m(a, P); };
+  const inv = function (a, n) { let r = n, s = m(a, n), t = O, u = I; while (s !== O) { const c = r / s, x = r - c * s, y = t - c * u; r = s; s = x; t = u; u = y; } return m(t, n); };
+  const doble = function (p) { const d = q(p[2] * p[2]), g = q(p[1] * p[1]), b = q(p[0] * g), a = q(B(3) * (p[0] - d) * (p[0] + d)), x = q(a * a - B(8) * b); return [x, q(a * (B(4) * b - x) - B(8) * g * g), q((p[1] + p[2]) * (p[1] + p[2]) - g - d)]; };
+  const suma = function (p, r) {
+    if (p[2] === O) return r; const a = q(p[2] * p[2]), u = p[0], v = q(r[0] * a), s = p[1], t = q(r[1] * a * p[2]), h = q(v - u), w = q(t - s); // `r` es siempre el punto de partida, con su tercera coordenada a uno
+    if (h === O) return w === O ? doble(p) : [I, I, O]; const h2 = q(h * h), h3 = q(h * h2), z = q(u * h2), x = q(w * w - h3 - B(2) * z); return [x, q(w * (z - x) - s * h3), q(h * p[2])];
+  };
+  const por = function (k) { let r = [I, I, O]; k.toString(2).split('').forEach(function (b) { r = doble(r); if (b === '1') r = suma(r, G); }); const z = inv(r[2], P), z2 = q(z * z); return [q(r[0] * z2), q(r[1] * z2 * z)]; };
+  return { N: N, m: m, inv: inv, por: por };
+}
+/** El número de un solo uso sale del propio mensaje (RFC 6979), porque aquí no hay un azar del que fiarse. */
+function firmar_(txt, d) {
+  const C = curva_(), e = BigInt('0x' + hex_(sha_(bytes_(txt)))), x = deHex_(h64_(d)), h = deHex_(h64_(C.m(e, C.N))), O = BigInt(0); let V = deHex_('01'.repeat(32)), K = deHex_('00'.repeat(32));
+  [0, 1].forEach(function (b) { K = hmac_(K, V.concat([b], x, h)); V = hmac_(K, V); });
+  for (;;) {
+    V = hmac_(K, V); const k = BigInt('0x' + hex_(V)); if (k > O && k < C.N) { const r = C.m(C.por(k)[0], C.N), s = C.m(C.inv(k, C.N) * (e + r * d), C.N); if (r !== O && s !== O) return b64_(deHex_(h64_(r) + h64_(s))); }
+    K = hmac_(K, V.concat([0])); V = hmac_(K, V);
+  }
 }
 
 // ---------- copia legible en Sesiones y Series ----------

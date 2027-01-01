@@ -89,7 +89,7 @@ acciones['ru-p-no'] = async () => { await cerrarHoja(); aviso('Sin objetivo.', {
 const eleccion = () => ({ rumbo: true, semana: true, dudas: [], ...(recuerda('charla') || {}) });
 const elige = (f) => { const e = eleccion(); f(e); recordar('charla', e); pintarPronto(); };
 function loQueLlevas() {
-  const e = eleccion(), hoy = clave(), pr = D.practicaPuesta(), lineas = previsto({ eventos: D.eventos(sumarDias(hoy, -6), hoy), foco: D.diasFoco(), medita: D.diasMedita(), tareas: D.tareas(), practica: pr }, hoy), dudas = D.dudasAbiertas().filter((d) => e.dudas.includes(d.id)), rumbo = abiertas(D.rumbo());
+  const e = eleccion(), hoy = clave(), pr = D.practicaPuesta(), lineas = previsto({ eventos: D.eventos(sumarDias(hoy, -6), hoy), foco: D.diasFoco(), medita: D.diasMedita(), tareas: D.tareas(), practica: pr, lectura: { obj: D.objetivoLectura(), items: D.ratosLeer() } }, hoy), dudas = D.dudasAbiertas().filter((d) => e.dudas.includes(d.id)), rumbo = abiertas(D.rumbo());
   return { e, lineas, rumbo, dudas, texto: mensajeCharla({ rumbo: e.rumbo ? rumbo : [], lineas: e.semana ? lineas : [], practica: e.semana ? pr : null, dudas, nota: borrador('charla') }, hoy) };
 }
 const paso = (n, t, b) => `<li><i>${n}</i><div class="col grow" style="gap:8px"><p class="f15">${t}</p>${b}</div></li>`;
@@ -122,7 +122,7 @@ acciones['ch-sw'] = (el) => { vibrar(6); elige((e) => { e[el.dataset.k] = !e[el.
 acciones['ch-duda'] = (el) => { const id = el.dataset.id; vibrar(6); elige((e) => { e.dudas = e.dudas.includes(id) ? e.dudas.filter((x) => x !== id) : [...e.dudas, id]; }); };
 entradas['ch-nota'] = (el) => { guardarBorrador('charla', el.value); pintarPronto(); };
 acciones['ch-instrucciones'] = async () => aviso((await copiar(instruccionesCharla(D.elAlmacen().estado.hoja, COLUMNAS, PESTANA))) ? 'Copiadas. Pégalas en las instrucciones del proyecto.' : 'El móvil no me ha dejado copiar.');
-acciones['ch-enlace'] = () => pedirEnlace({ titulo: 'El proyecto ' + NOMBRE.raices, valor: D.ajustes().chatRaices, parte: 'raices', proyecto: true, guardar: (u) => D.ajustar('chatRaices', u) });
+acciones['ch-enlace'] = () => pedirEnlace({ titulo: 'El proyecto ' + NOMBRE.raices, valor: D.ajustes().chatRaices, parte: 'raices', tipo: 'project', guardar: (u) => D.ajustar('chatRaices', u) });
 acciones['ch-copia'] = async () => {
   const q = loQueLlevas(), chat = D.ajustes().chatRaices; if (!(await copiar(q.texto))) { aviso('El móvil no me ha dejado copiar.'); return; } D.apuntarCharla(q.dudas.map((d) => d.id)); guardarBorrador('charla', ''); recordar('charla', null); vibrar(12); pintarPronto();
   aviso(chat ? 'Copiado. Pégalo en un chat nuevo del proyecto.' : 'Copiado.'); if (chat) window.open(chat, '_blank', 'noopener');

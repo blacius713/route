@@ -1,9 +1,10 @@
 // Cuerpo: qué toca hoy, lo que falta por analizar, los accesos de siempre y tus últimos días.
 import { pantallas, acciones, pintarPronto } from '../nucleo/pintar.js';
-import { esc, clave, sumarDias, diaSemana, fechaCorta, fechaLarga, hhmm, num, plural, durTxt, haceTxt, reloj, minDe, DIA1, mayus, diaTxt } from '../nucleo/util.js';
+import { esc, clave, sumarDias, diaSemana, fechaCorta, fechaLarga, hhmm, num, plural, durTxt, haceTxt, reloj, minDe, DIA1, mayus, diaTxt, lunesDe, suma } from '../nucleo/util.js';
 import { TIPOS, ESPERA_PULSO, NOMBRE } from '../nucleo/config.js';
 import { ic } from '../nucleo/iconos.js';
-import { cabecera, aro, hoja, cerrarHoja, vibrar } from '../nucleo/ui.js';
+import { cabecera, hoja, cerrarHoja, vibrar } from '../nucleo/ui.js';
+import { objeto } from '../dibujo/objeto.js';
 import { soloHoy, ponerHoy } from '../nucleo/memoria.js';
 import * as nav from '../nucleo/nav.js';
 import * as D from '../datos.js';
@@ -12,7 +13,7 @@ import * as Hoja from '../motor/hoja.js';
 import { descanso } from '../motor/descanso.js';
 import { accesoChat } from './chat.js';
 
-const DE = { ti: 'Lo has elegido tú', claude: 'Recomendado por Claude', calendario: 'Está en tu calendario', tiempo: 'El que más tiempo lleva' };
+const DE = { ti: 'Lo has elegido tú', claude: 'Lo dice Claude', calendario: 'Está en tu calendario', tiempo: 'El que más lleva' };
 
 acciones.empezar = (el) => { if (!D.actual()) { D.empezarEntreno(el.dataset.tipo || D.sugerencia().type); ponerHoy('entreno', null); vibrar(15); } nav.ir('entreno'); };
 acciones['elegir-tipo'] = () => {
@@ -20,21 +21,25 @@ acciones['elegir-tipo'] = () => {
 };
 acciones['tipo-hoy'] = async (el) => { ponerHoy('entreno', el.dataset.v); await cerrarHoja(); pintarPronto(); };
 
+/** Lo de hoy: el nombre en grande y, a la derecha, el corte del tronco. */
+const heroe = (arriba, nombre, cuerpo, botones) => `<section class="tr-hoy"><div class="tr-alto"><button class="tr-rodaja" data-a="tr-anillos" aria-label="Tus últimas doce semanas">${objeto('rodaja')}</button><span class="nota">${arriba}</span><span class="tr-grande disp ${nombre.length > 7 ? 'largo' : ''}">${esc(nombre)}</span></div>${cuerpo}<div class="tr-bot">${botones}</div></section>`;
 function ahoraOHoy() {
   const w = D.actual();
   if (w) {
-    const d = descanso(w), n = E.contarSeries(w); return aro(`<div class="aro-dentro"><span class="nota">En marcha desde las ${hhmm(w.startedAt)}</span><span class="tr-grande disp">${esc(D.tipoTxt(w.type))}</span>
-      <p class="nota f15"><span data-tic="lleva">${durTxt(Date.now() - w.startedAt)}</span> · ${plural(n, 'serie', 'series')}<span data-tic="desc">${d.queda ? ' · descanso ' + reloj(d.queda * 1000) : ''}</span></p>
-      <button class="btn btn-acc" data-a="ir" data-ruta="${w.endedAt ? 'terminar' : 'entreno'}">${ic('play', 16)}Seguir</button></div>`, { clase: 'rapido' });
+    const d = descanso(w), n = E.contarSeries(w); return heroe(`En marcha desde las ${hhmm(w.startedAt)}`, D.tipoTxt(w.type), `<p class="nota f15"><span data-tic="lleva">${durTxt(Date.now() - w.startedAt)}</span> · ${plural(n, 'serie', 'series')}<span data-tic="desc">${d.queda ? ' · descanso ' + reloj(d.queda * 1000) : ''}</span></p>`,
+      `<button class="btn btn-acc" data-a="ir" data-ruta="${w.endedAt ? 'terminar' : 'entreno'}">${ic('play', 16)}Seguir</button>`);
   }
   const s = D.sugerencia(), ya = D.sesiones()[0], hoy = ya && clave(ya.startedAt) === clave();
-  if (s.descanso) return aro(`<div class="aro-dentro"><span class="nota">Hoy</span><span class="tr-grande disp">Descanso</span><p class="nota f15">${esc(s.descanso)}</p>
-    <div class="objetivo"><span class="etiq">Lo siguiente</span><span>${esc(D.tipoTxt(s.type))}${s.objective ? '. ' + esc(s.objective) : ''}</span></div>
-    <div class="fila"><button class="btn grow" data-a="empezar" data-tipo="${esc(s.type)}">${ic('play', 16)}Entrenar igualmente</button><button class="btn" data-a="elegir-tipo">Otro</button></div></div>`, { clase: 'calma' });
-  return aro(`<div class="aro-dentro"><span class="nota">${hoy ? 'Lo siguiente' : 'Hoy toca'} · ${DE[s.de]}</span><span class="tr-grande disp">${esc(D.tipoTxt(s.type))}</span>${s.reason ? `<p class="nota f15">${esc(s.reason)}</p>` : ''}
-    ${s.objective ? `<div class="objetivo"><span class="etiq">Objetivo principal</span><span>${esc(s.objective)}</span></div>` : ''}${s.pista && !hoy ? `<p class="nota">${esc(s.pista)}</p>` : ''}
-    <div class="fila"><button class="btn btn-acc grow" data-a="empezar" data-tipo="${esc(s.type)}">${ic('play', 16)}Empezar</button><button class="btn" data-a="elegir-tipo">Cambiar</button></div></div>`);
+  if (s.descanso) return heroe('Hoy', 'Descanso', `<p class="nota f15">${esc(s.descanso)}</p><div class="objetivo"><span class="etiq">Lo siguiente</span><span>${esc(D.tipoTxt(s.type))}${s.objective ? '. ' + esc(s.objective) : ''}</span></div>`,
+    `<button class="btn grow" data-a="empezar" data-tipo="${esc(s.type)}">${ic('play', 16)}Entrenar igualmente</button><button class="btn" data-a="elegir-tipo">Otro</button>`);
+  return heroe(`${hoy ? 'Lo siguiente' : 'Hoy toca'}<br>${DE[s.de]}`, D.tipoTxt(s.type), `${s.reason ? `<p class="nota f15">${esc(s.reason)}</p>` : ''}${s.objective ? `<div class="objetivo"><span class="etiq">Objetivo principal</span><span>${esc(s.objective)}</span></div>` : ''}${s.pista && !hoy ? `<p class="nota">${esc(s.pista)}</p>` : ''}`,
+    `<button class="btn btn-acc" data-a="empezar" data-tipo="${esc(s.type)}">${ic('play', 16)}Empezar</button><button class="btn" data-a="elegir-tipo">Cambiar</button>`);
 }
+/** Qué se lee en los anillos, y lo mismo en números. */
+acciones['tr-anillos'] = () => {
+  const hoy = clave(), lunes = lunesDe(hoy), l = D.sesiones(), de = (n) => { const a = sumarDias(lunes, -7 * n), q = l.filter((s) => { const k = clave(s.startedAt); return k >= a && k < sumarDias(a, 7); }); return [plural(q.length, 'entreno', 'entrenos'), plural(suma(q, E.contarSeries), 'serie', 'series')]; };
+  hoja(`<h2 class="t2">Cada anillo es una semana</h2><p class="nota f15">El de fuera es esta. Cuantas más series, más ancho crece, y lo entrenado se enciende.</p><div class="grupo">${[['Esta semana', 0], ['La pasada', 1], ['Hace dos', 2], ['Hace tres', 3]].map(([t, n]) => { const [a, b] = de(n); return `<div class="fila entre an-f"><span class="f15">${t}</span><span class="nota num">${a} · ${b}</span></div>`; }).join('')}</div><button class="btn" data-a="ir" data-ruta="historial">Ver el historial</button>`, { parte: 'tronco' });
+};
 
 function porAnalizar() {
   const l = D.sinAnalizar(); if (!l.length) return '';
@@ -77,8 +82,8 @@ pantallas.tronco = {
   parte: 'tronco',
   html() {
     const hoy = clave(), sel = diaSel(), nadie = !D.sesiones().length;
-    return `${cabecera(NOMBRE.tronco)}${ahoraOHoy()}${porAnalizar()}${fitbitParada()}
-    <div class="tres">${accesoChat()}<button class="acceso" data-a="ir" data-ruta="preguntar">${ic('duda', 22)}<span>Preguntar con mis datos</span></button><button class="acceso" data-a="ir" data-ruta="peso">${ic('bascula', 22)}<span>Peso</span></button></div>
+    return `${cabecera(NOMBRE.tronco, '', { clase: 'chica' })}${ahoraOHoy()}${porAnalizar()}${fitbitParada()}
+    <div class="tr-acc">${accesoChat()}<button class="acceso" data-a="ir" data-ruta="preguntar">${ic('duda', 20)}<span>Preguntar</span></button><button class="acceso" data-a="ir" data-ruta="peso">${ic('bascula', 20)}<span>Peso</span></button></div>
     ${nadie ? '' : tira(sel, hoy) + panel(sel, hoy) + ultima()}`;
   },
   tic() { const t = document.querySelector('.dias'); if (t && t !== colocada) { colocada = t; alDia(t); } const w = D.actual(); if (!w) return; const a = document.querySelector('#app [data-tic=lleva]'), b = document.querySelector('#app [data-tic=desc]'), d = descanso(w); if (a) a.textContent = durTxt(Date.now() - w.startedAt); if (b) b.textContent = d.queda ? ' · descanso ' + reloj(d.queda * 1000) : ''; },

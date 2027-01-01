@@ -3,9 +3,10 @@
     python tests/movil/pruebas.py                 todas
     python tests/movil/pruebas.py foco atras      solo las que lleven esas palabras
     --vieja CARPETA                               añade las que comparan con la versión anterior de la app
+    --a-la-vez 3                                  cuántos móviles abre a la vez; de serie, según el ordenador
 
 Hace falta Node 22 o más y Playwright para Python (pip install playwright; playwright install chromium)."""
-import asyncio, json, pathlib, re, subprocess, sys, time, datetime as dt
+import asyncio, json, os, pathlib, re, subprocess, sys, time, datetime as dt
 from playwright.async_api import async_playwright
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
@@ -16,9 +17,10 @@ PRUEBAS, H = [], 3600000
 ahora = lambda: int(time.time() * 1000)
 
 
-def prueba(f=None, vieja=False):
+def prueba(f=None, vieja=False, entero=False):
+    """vieja: compara con la versión anterior. entero: necesita el navegador completo, porque el recortado de las demás no enseña notificaciones."""
     def pon(g):
-        g.vieja = vieja
+        g.vieja, g.entero = vieja, entero
         PRUEBAS.append(g)
         return g
     return pon(f) if f else pon
@@ -35,6 +37,9 @@ def sesion(hace, tipo='push', ejercicio='Press banca', kg=80, reps=6, analizada=
 
 VIDA = lambda: {'sessions/s1': sesion(9), 'sessions/s2': sesion(6, 'pull', 'Remo con barra', 70, 8), 'sessions/s3': sesion(3, 'pierna', 'Sentadilla', 100, 5), 'weights/w1': {'kg': 72.1, 'at': ahora() - 9 * 24 * H, 'source': 'manual'},
                 'settings/main': {'accent': '#FF6A1A', 'rest': 150}, 'ramas/all': {'lista': [{'id': 'eco', 'nombre': 'Biología', 'chat': 'https://claude.ai/chat/eco', 'nota': '', 'creada': 1}, {'id': 'club', 'nombre': 'Club', 'chat': '', 'nota': '', 'creada': 1}]}}
+
+
+RELOJ = lambda: dt.datetime.now().replace(hour=17, minute=0, second=0, microsecond=0)
 
 
 # cuántos puntos hay pintados a la altura del tronco: cero si la planta no está o está en blanco
@@ -416,8 +421,137 @@ async def la_charla_de_la_semana(m):
     assert len(r['lista']) == 1 and r['lista'][0]['freno'] == 'Quiero hacerlo perfecto' and r['lista'][0]['para'] == dia(20) and r['practica']['tipo'] == 'lenta', r
 
 
+@prueba
+async def tus_chats_a_un_toque(m):
+    """Desde Ajustes se abre el chat donde se hace la app y se añaden los demás. Los de Mente salen en Mente, y lo que mandan entra con un toque."""
+    await m.hoja(VIDA(), hojas={'Bandeja': [['fecha', 'origen', 'tipo', 'texto', 'para', 'hora', 'enlace'], [dia(0), 'Observación', 'reto', 'Describir a alguien sin volver a mirarlo', dia(1), '', ''],
+                                            [dia(0), 'Observación', 'lectura', 'Manual del buen observador / Clara Nuño', '', '', ''], [dia(0), 'Biología', 'tarea', 'Hacer los ejercicios 3 y 4', '', '', '']]})
+    await m.abrir('#/ajustes', permisos=['clipboard-read', 'clipboard-write'])
+    await m.toca('[data-a=chat-route]')
+    await m.escribe('form[data-f=enlace] input', 'https://claude.ai/share/copia')
+    await m.toca('form[data-f=enlace] [type=submit]')
+    await m.avisa('copia pública')
+    await m.escribe('form[data-f=enlace] input', 'https://claude.ai/code/sesion-de-prueba')
+    await m.toca('form[data-f=enlace] [type=submit]')
+    await m.en_hoja(lambda x: x['docs']['settings/main']['data'].get('chatRoute') == 'https://claude.ai/code/sesion-de-prueba', 'el enlace de los cambios')
+    await m.toca('a.fila-b', 'Pedir un cambio en Route')
+    await m.abre('claude.ai/code/sesion-de-prueba')
+    await m.toca('.fila-b', 'Tus chats')
+    await m.esta_en('ajustes')
+    await m.toca('[data-a=ch-nuevo]')
+    await m.teclea('#chn-n', 'observación')
+    await m.escribe('#chn-u', 'https://claude.ai/chat/obs')
+    await m.toca('form[data-f=ch-nuevo] [type=submit]')
+    await m.ve('Conectar Observación')
+    await m.toca('[data-a=bj-copia]')
+    t = await m.pg.evaluate('navigator.clipboard.readText()')
+    assert 'origen: Observación' in t and 'reto, tarea, lectura' in t and 'HOJA_DE_PRUEBA' in t, t
+    await m.abre('claude.ai/chat/obs')
+    r = await m.en_hoja(lambda x: next((r for r in x['docs']['ramas/all']['data']['lista'] if r['nombre'] == 'Observación'), None), 'el chat nuevo')
+    assert r['parte'] == 'raices' and r['chat'] == 'https://claude.ai/chat/obs', r
+    await m.toca('#hojas [data-a=hoja-cerrar]')
+    await m.ve('Observación', '.ch-l')
+    # lo suyo sale en Mente, y lo del frente, en Avance
+    await m.pagina('#/hojas/frentes')
+    await m.ve('Hacer los ejercicios 3 y 4')
+    await m.no_ve('Observación')
+    await m.pagina('#/raices')
+    await m.no_ve('Hacer los ejercicios 3 y 4')
+    await m.toca('[data-a=bj-entra]', 'Aceptar el reto')
+    await m.toca('[data-a=bj-entra]', 'A mis lecturas')
+    d = await m.en_hoja(lambda x: x['docs'] if 'libros/all' in x['docs'] and any(p.startswith('tareas/') for p in x['docs']) else None, 'el reto y el libro')
+    l, t = d['libros/all']['data']['lista'], [v['data'] for p, v in d.items() if p.startswith('tareas/')]
+    assert (l[0]['t'], l[0]['autor']) == ('Manual del buen observador', 'Clara Nuño') and (t[0]['rama'], t[0]['para']) == (r['id'], dia(1)), (l, t)
+    await m.toca('[data-a=ir][data-ruta=frente]', 'Observación')
+    await m.ve('Describir a alguien sin volver a mirarlo')
+    await m.atras()
+    await m.esta_en('raices')
+
+
+@prueba
+async def habito_de_lectura(m):
+    """Un objetivo por semana, un libro, la página por la que vas y un rato con el temporizador: todo suma en el mismo sitio."""
+    mes, hoy = 'lectura/' + dia(0)[:7], 'foco/' + dia(0)
+    pon = lambda sel, n: m.pg.locator(sel).first.evaluate('(c, n) => { c.focus(); c.value = n; c.blur(); c.dispatchEvent(new Event("change", { bubbles: true })); }', str(n))
+    leidas = lambda x: sum(i.get('pag', 0) for i in (x['docs'].get(mes) or {}).get('data', {}).get('items', []))
+    await m.hoja(VIDA())
+    await m.abrir('#/raices', reloj=RELOJ())
+    await m.toca('[data-a=le-objetivo]')
+    await m.ve('4 días')
+    await m.toca('[data-a=le-mas]', n=0)
+    await m.ve('3 días', '#hojas')
+    await m.toca('[data-a=le-o-si]')
+    await m.esta_en('leer')
+    await m.ve('¿Qué estás leyendo?')
+    await m.teclea('#le-n', 'cuaderno de mareas / Inés Olmo')
+    await m.toca('form[data-f=le-nuevo] [type=submit]')
+    await m.ve('Cuaderno de mareas', '.le-t')
+    await pon('#le-d', 248)
+    await pon('#le-p', 30)
+    await m.avisa('30 páginas más hoy')
+    await m.en_hoja(lambda x: leidas(x) == 30 and x['docs']['libros/all']['data']['lista'][0].get('de') == 248, 'las páginas de hoy')
+    await pon('#le-p', 300)
+    await m.avisa('Última página')
+    await pon('#le-p', 30)
+    await m.avisa('Corregido')
+    await m.en_hoja(lambda x: leidas(x) == 30 and x['docs']['libros/all']['data']['lista'][0]['pag'] == 30, 'la página corregida')
+    await m.toca('[data-a=le-ahora]')
+    await m.esta_en('bloqueo')
+    await m.ve('Cuaderno de mareas')
+    await m.pasa(1502)
+    await m.ve('de lectura')
+    await pon('#fo-pag', 55)
+    x = await m.en_hoja(lambda x: x['docs'] if leidas(x) == 55 and hoy in x['docs'] else None, 'el rato y sus páginas')
+    f = x[hoy]['data']['items'][0]
+    assert (f['rama'], f['min'], f['completo']) == ('leer', 25, True), f
+    await m.pagina('#/raices')
+    await m.ve('1 de 3 días')
+    await m.ve('Página 55 de 248')
+    await m.toca('[data-a=ir][data-ruta=leer]')
+    await m.toca('[data-a=le-menu]')
+    await m.toca('[data-a=le-acaba]')
+    await m.ve('¿Qué estás leyendo?')
+    await m.ve('Leídos (1)')
+    await m.toca('#avisos button', 'Deshacer')
+    await m.ve('Cuaderno de mareas', '.le-t')
+    await m.toca('[data-a=le-apunta][data-dia="1"]')
+    await m.toca('[data-a=le-min][data-v="20"]')
+    await m.toca('form[data-f=le-rato] [type=submit]')
+    await m.en_hoja(lambda x: any(i['min'] == 20 for k, v in x['docs'].items() if k.startswith('lectura/') for i in v['data']['items']), 'lo de ayer')
+
+
+@prueba(entero=True)
+async def avisos_en_el_movil(m):
+    """Con la app delante, el aviso sale dentro. Con la app cerrada, sale como notificación y su botón hace lo suyo sin abrirla."""
+    await m.hoja({**VIDA(), 'tareas/a': {'t': 'Llamar al dentista', 'creada': 1, 'para': dia(0), 'hora': '17:10', 'rama': None}, 'tareas/b': {'t': 'Comprar cuerdas', 'creada': 2, 'para': dia(0), 'hora': '23:50', 'rama': None}})
+    m.vale.append('Push API in incognito')  # de prueba no hay a quién pedirle la dirección: se hace la llamada a mano
+    await m.abrir('#/avisos', sw=True, reloj=RELOJ(), permisos=['notifications'])
+    await m.ve('Llamar al dentista')
+    await m.pasa(602)
+    await m.avisa('Llamar al dentista')
+    await m.toca('#avisos button', 'Hecha')
+    await m.en_hoja(lambda x: x['docs']['tareas/a']['data'].get('hecha'), 'la tarea hecha desde el aviso')
+    # cerrada: la lista ya está en el móvil y la llamada que llega de fuera viene vacía
+    cdp, regs = await m.ctx.new_cdp_session(m.pg), []
+    cdp.on('ServiceWorker.workerRegistrationUpdated', lambda e: regs.extend(e['registrations']))
+    await cdp.send('ServiceWorker.enable')
+    await m.pg.evaluate("(t) => caches.open('route-avisos').then((c) => c.put('lista', new Response(JSON.stringify([{ id: 't:b', t, hasta: t + 3600000, titulo: 'Comprar cuerdas', cuerpo: 'La tienes para hoy.', ruta: 'tareas', botones: [['hecha', 'Hecha'], ['luego+60', 'En 1 hora']] }]))))", ahora())
+    await m.pg.goto('about:blank')
+    await cdp.send('ServiceWorker.deliverPushMessage', {'origin': m.origen, 'registrationId': regs[-1]['registrationId'], 'data': ''})
+    sw = m.ctx.service_workers[0]
+    for _ in range(60):
+        l = await sw.evaluate("self.registration.getNotifications().then((l) => l.map((n) => [n.title, n.body, n.actions.map((a) => a.title)]))")
+        if l:
+            break
+        await asyncio.sleep(.1)
+    assert l == [['Comprar cuerdas', 'La tienes para hoy.', ['Hecha', 'En 1 hora']]], l
+    await sw.evaluate("async () => { const [n] = await self.registration.getNotifications(), e = new NotificationEvent('notificationclick', { notification: n, action: 'hecha' }); let p; e.waitUntil = (x) => { p = x; }; self.dispatchEvent(e); await p; }")
+    assert not await sw.evaluate('self.registration.getNotifications().then((l) => l.length)'), 'la notificación sigue puesta'
+    await m.pagina('#/hojas')
+    await m.en_hoja(lambda x: x['docs']['tareas/b']['data'].get('hecha'), 'la tarea hecha desde la notificación')
+
+
 # ---------- foco y bloqueo ----------
-RELOJ = lambda: dt.datetime.now().replace(hour=17, minute=0, second=0, microsecond=0)
 
 
 @prueba
@@ -593,7 +727,7 @@ async def descansos_a_tu_gusto(m):
     await m.toca('form[data-f=evento] [type=submit]')
     e = await m.en_hoja(lambda x: next((v['data'] for p, v in x['docs'].items() if p.startswith('agenda/')), None), 'el paseo')
     assert e['rep']['dias'] == [1, 2, 3, 4, 5] and (e['hora'], e['fin']) == ('15:30', '15:45'), e
-    await m.toca('#avisos button', 'Que me avise')
+    await m.toca('#avisos button', 'A Google')
     await m.abre('calendar.google.com', 'BYDAY%3DMO%2CTU%2CWE%2CTH%2CFR')
     await m.toca('[data-a=pa-ver]')
     await m.ve('De lunes a viernes a las 15:30')
@@ -727,8 +861,9 @@ async def calendario_y_google(m):
 @prueba
 async def calendario_se_desliza(m):
     """De lado cambia de mes o de semana; de arriba abajo, no."""
+    DIAS = ".cal-dias:not([inert])"  # mientras se cambia hay dos: la que entra y la que se va
     async def titulo():
-        return await m.texto('.cal h2'), await m.pg.locator('.cal-dias').get_attribute('data-clave')
+        return await m.texto('.cal h2'), await m.pg.locator(DIAS).get_attribute('data-clave')
 
     async def llega(vale, que):
         for _ in range(60):
@@ -740,16 +875,16 @@ async def calendario_se_desliza(m):
     await m.hoja(VIDA())
     await m.abrir('#/calendario')
     hoy = await titulo()
-    await m.desliza('.cal-dias', -190)
+    await m.desliza(DIAS, -190)
     await llega(lambda t: t != hoy, 'no cambia de mes')
-    await m.desliza('.cal-dias', 190)
+    await m.desliza(DIAS, 190)
     await llega(lambda t: t == hoy, 'no vuelve al mes de hoy')
-    await m.desliza('.cal-dias', 30, 150)
+    await m.desliza(DIAS, 30, 150)
     await asyncio.sleep(.5)
     assert await titulo() == hoy, 'cambia al subir y bajar'
     await m.toca('[data-a=cal-vista]')
     semana = await llega(lambda t: t[1].endswith('s'), 'no pasa a la semana')
-    await m.desliza('.cal-dias', -190)
+    await m.desliza(DIAS, -190)
     await llega(lambda t: t != semana, 'no cambia de semana')
     await m.toca('[data-a=cal-hoy]')
     await llega(lambda t: t == semana, 'no vuelve a esta semana')
@@ -883,9 +1018,12 @@ async def cabe_en_un_movil_estrecho(m):
             'rumbo/all': {'lista': [{'id': 'x', 't': largo, 'freno': junto, 'plan': largo, 'creada': 1, 'va': 'atasco', 'vaEn': ahora()}], 'practica': {'tipo': 'cuerpo', 'min': 10, 'dias': 7, 'cuando': largo}},
             'state/current': {'workout': {'id': 'w', 'type': 'push', 'startedAt': ahora() - 20 * 60000, 'idx': 0, 'notes': '', 'exercises': [{'name': 'Tríceps polea unilateral con cuerda y agarre neutro', 'sets': [{'kg': 102.5, 'reps': 12, 'at': ahora() - 5 * 60000, 'tags': {'rir': 1}}]}]}, 'savedAt': ahora()}}
     docs['ramas/all']['lista'][0]['nombre'] = 'Biología molecular y celular aplicada'
-    rutas = ['inicio', 'tronco', 'peso', 'historial', 'resumen/s3', 'analizar/s4', 'preguntar', 'entreno', 'terminar', 'hojas', 'hojas/tareas', 'hojas/frentes', 'frente/eco', 'calendario', 'semana', 'raices', 'duda/a', 'practica/cuerpo', 'charla', 'rumbo/x', 'cierre', 'estado', 'ajustes', 'ajustes/aspecto', 'ajustes/tronco', 'ajustes/rutinas', 'ajustes/datos', 'ajustes/acerca']
+    docs['ramas/all']['lista'].append({'id': 'men', 'nombre': 'Observación de gestos y conversaciones', 'parte': 'raices', 'chat': '', 'nota': largo, 'creada': 1})
+    docs |= {'libros/all': {'objetivo': {'que': 'min', 'n': 450}, 'lista': [{'id': 'l1', 't': largo, 'autor': largo, 'pag': 1132, 'de': 1248, 'creada': 1, 'empezado': 2}, {'id': 'l2', 't': junto, 'autor': largo, 'creada': 1}]}, 'lectura/' + dia(0)[:7]: {'items': [{'id': 'e', 'ini': ahora() - 1000, 'min': 95, 'pag': 40, 'libro': 'l1'}]}}
+    rutas = ['inicio', 'tronco', 'peso', 'historial', 'resumen/s3', 'analizar/s4', 'preguntar', 'entreno', 'terminar', 'hojas', 'hojas/tareas', 'hojas/frentes', 'frente/eco', 'calendario', 'semana', 'raices', 'leer', 'frente/men', 'duda/a', 'practica/cuerpo', 'charla', 'rumbo/x', 'cierre', 'estado', 'ajustes', 'ajustes/aspecto', 'ajustes/tronco', 'ajustes/rutinas', 'ajustes/datos', 'ajustes/acerca', 'ajustes/chats', 'avisos']
     await m.hoja(docs)
     await m.abrir(w=360, h=640)
+    await m.pg.emulate_media(reduced_motion='reduce')  # se mide lo que queda quieto, no lo que aún está entrando
     mal = []
     for w, h in ((360, 640), (320, 568)):
         await m.pg.set_viewport_size({'width': w, 'height': h})
@@ -898,12 +1036,12 @@ async def cabe_en_un_movil_estrecho(m):
     assert not mal, f'{len(mal)}: ' + ' | '.join(mal)
 
 
-async def principal(filtros, vieja, puerto=8900):
+async def principal(filtros, vieja, puerto=8900, a_la_vez=0):
     srv = subprocess.Popen(['node', str(RAIZ / 'tests/servidor/local.mjs'), str(puerto)] + ([vieja] if vieja else []), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding='utf-8')
     if 'listo' not in srv.stdout.readline():
         sys.exit('El servidor de pruebas no arranca: ' + srv.stderr.read()[:600])
     l = [p for p in PRUEBAS if (vieja or not p.vieja) and (not filtros or any(f in p.__name__ for f in filtros))]
-    mal, t0, sem = [], time.time(), asyncio.Semaphore(6)
+    mal, t0, sem = [], time.time(), asyncio.Semaphore(a_la_vez or min(6, max(2, (os.cpu_count() or 4) // 3)))  # cada uno pinta su planta: con más, las esperas se quedan cortas
 
     async def una(nav, f):
         async with sem:
@@ -925,9 +1063,12 @@ async def principal(filtros, vieja, puerto=8900):
                 print(f'✖ {f.__name__}: {type(x).__name__}: {str(x)[:2400]}' + (' · CONSOLA: ' + ' | '.join(dict.fromkeys(m.errores))[:900] if m.errores and 'consola' not in str(x) else ''), flush=True)
     try:
         async with async_playwright() as p:
-            nav = await p.chromium.launch(headless=True, args=['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--host-resolver-rules=MAP script.google.com ~NOTFOUND'])
-            await asyncio.gather(*[una(nav, f) for f in l])
-            await nav.close()
+            args = ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--host-resolver-rules=MAP script.google.com ~NOTFOUND']
+            nav = await p.chromium.launch(headless=True, args=args)
+            ent = await p.chromium.launch(channel='chromium', headless=True, args=args + ['--disable-features=NativeNotifications']) if any(f.entero for f in l) else None  # las notificaciones se quedan dentro: no salen en tu ordenador
+            await asyncio.gather(*[una(ent if f.entero else nav, f) for f in l])
+            for n in filter(None, (nav, ent)):
+                await n.close()
     finally:
         srv.terminate()
     print(f'{len(l) - len(mal)} de {len(l)} bien, en {time.time() - t0:.0f} s' + (': fallan ' + ', '.join(mal) if mal else ''))
@@ -937,5 +1078,5 @@ async def principal(filtros, vieja, puerto=8900):
 if __name__ == '__main__':
     a = sys.argv[1:]
     v = a[a.index('--vieja') + 1] if '--vieja' in a else ''
-    p = int(a[a.index('--puerto') + 1]) if '--puerto' in a else 8900
-    sys.exit(asyncio.run(principal([x for i, x in enumerate(a) if not x.startswith('--') and (i == 0 or a[i - 1] not in ('--vieja', '--puerto'))], v, p)))
+    num = lambda op, d: int(a[a.index(op) + 1]) if op in a else d
+    sys.exit(asyncio.run(principal([x for i, x in enumerate(a) if not x.startswith('--') and (i == 0 or not a[i - 1].startswith('--'))], v, num('--puerto', 8900), num('--a-la-vez', 0))))

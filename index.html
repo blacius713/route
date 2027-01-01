@@ -6,7 +6,7 @@
 <title>Route</title>
 <meta name="description" content="Entrenar, concentrarse y parar: tu día en una planta.">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#0A0A0A">
+<meta name="theme-color" content="#080A09">
 <meta name="color-scheme" content="dark">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'">
@@ -15,7 +15,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap" media="print" id="letra" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mona+Sans:wdth,wght@75..125,200..900&display=swap" media="print" id="letra" crossorigin>
 <link rel="stylesheet" href="estilos/base.css">
 <link rel="stylesheet" href="estilos/partes.css">
 <link rel="stylesheet" href="estilos/calendario.css">
@@ -26,22 +26,27 @@
 <link rel="stylesheet" href="estilos/ajustes.css">
 <!-- precarga -->
 <link rel="modulepreload" href="js/datos.js">
-<link rel="modulepreload" href="js/dibujo/anillos.js">
 <link rel="modulepreload" href="js/dibujo/arbol.js">
 <link rel="modulepreload" href="js/dibujo/cielo.js">
 <link rel="modulepreload" href="js/dibujo/color.js">
-<link rel="modulepreload" href="js/dibujo/corona.js">
 <link rel="modulepreload" href="js/dibujo/grafica.js">
+<link rel="modulepreload" href="js/dibujo/hilo.js">
+<link rel="modulepreload" href="js/dibujo/objeto.js">
 <link rel="modulepreload" href="js/dibujo/planta.js">
+<link rel="modulepreload" href="js/dibujo/rio.js">
 <link rel="modulepreload" href="js/logica/agenda.js">
+<link rel="modulepreload" href="js/logica/avisos.js">
 <link rel="modulepreload" href="js/logica/bandeja.js">
 <link rel="modulepreload" href="js/logica/bloqueo.js">
 <link rel="modulepreload" href="js/logica/captura.js">
+<link rel="modulepreload" href="js/logica/chats.js">
 <link rel="modulepreload" href="js/logica/contexto.js">
 <link rel="modulepreload" href="js/logica/dia.js">
 <link rel="modulepreload" href="js/logica/dudas.js">
 <link rel="modulepreload" href="js/logica/entreno.js">
 <link rel="modulepreload" href="js/logica/foco.js">
+<link rel="modulepreload" href="js/logica/lectura.js">
+<link rel="modulepreload" href="js/logica/muelle.js">
 <link rel="modulepreload" href="js/logica/pausa.js">
 <link rel="modulepreload" href="js/logica/planta.js">
 <link rel="modulepreload" href="js/logica/practicas.js">
@@ -50,6 +55,7 @@
 <link rel="modulepreload" href="js/logica/tareas.js">
 <link rel="modulepreload" href="js/logica/texto.js">
 <link rel="modulepreload" href="js/motor/analisis.js">
+<link rel="modulepreload" href="js/motor/avisos.js">
 <link rel="modulepreload" href="js/motor/bloqueo.js">
 <link rel="modulepreload" href="js/motor/descanso.js">
 <link rel="modulepreload" href="js/motor/foco.js">
@@ -65,6 +71,7 @@
 <link rel="modulepreload" href="js/nucleo/memoria.js">
 <link rel="modulepreload" href="js/nucleo/migracion.js">
 <link rel="modulepreload" href="js/nucleo/movil.js">
+<link rel="modulepreload" href="js/nucleo/movimiento.js">
 <link rel="modulepreload" href="js/nucleo/nav.js">
 <link rel="modulepreload" href="js/nucleo/pintar.js">
 <link rel="modulepreload" href="js/nucleo/sonido.js">
@@ -74,10 +81,12 @@
 <link rel="modulepreload" href="js/pantallas/ajustes.js">
 <link rel="modulepreload" href="js/pantallas/analizar.js">
 <link rel="modulepreload" href="js/pantallas/apuntar.js">
+<link rel="modulepreload" href="js/pantallas/avisos.js">
 <link rel="modulepreload" href="js/pantallas/bandeja.js">
 <link rel="modulepreload" href="js/pantallas/bloqueo.js">
 <link rel="modulepreload" href="js/pantallas/calendario.js">
 <link rel="modulepreload" href="js/pantallas/chat.js">
+<link rel="modulepreload" href="js/pantallas/chats.js">
 <link rel="modulepreload" href="js/pantallas/cierre.js">
 <link rel="modulepreload" href="js/pantallas/duda.js">
 <link rel="modulepreload" href="js/pantallas/entreno.js">
@@ -87,6 +96,7 @@
 <link rel="modulepreload" href="js/pantallas/frente.js">
 <link rel="modulepreload" href="js/pantallas/hojas.js">
 <link rel="modulepreload" href="js/pantallas/inicio.js">
+<link rel="modulepreload" href="js/pantallas/leer.js">
 <link rel="modulepreload" href="js/pantallas/mini.js">
 <link rel="modulepreload" href="js/pantallas/pausa.js">
 <link rel="modulepreload" href="js/pantallas/peso.js">
@@ -105,8 +115,6 @@
 <script type="module" src="js/arranque.js"></script>
 </head>
 <body class="p-tronco">
-<div class="zona a" aria-hidden="true"></div>
-<div class="zona b" aria-hidden="true"></div>
 <main id="app"><div class="arrancando" role="status"><img src="icon-192.png" width="88" height="88" alt=""><span>Abriendo Route…</span></div></main>
 <nav id="mini" aria-label="En marcha"></nav>
 <div id="hojas"></div>

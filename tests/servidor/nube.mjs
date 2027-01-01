@@ -1,7 +1,7 @@
 // Una nube de mentira: lo justo de Google Sheets, Calendar y compañía para ejecutar servidor/Code.gs en este ordenador.
 // Es estricta a propósito: escribir fuera de la cuadrícula o con un tamaño que no cuadra da error, como puede darlo la de verdad.
 import vm from 'node:vm';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash, createHmac } from 'node:crypto';
 
 process.env.TZ = 'Europe/Madrid'; // la zona horaria del proyecto de Apps Script
 
@@ -81,15 +81,23 @@ const partes = (d, tz) => Object.fromEntries(new Intl.DateTimeFormat('en-GB', { 
 
 /** hojas: {nombre: {filas, columnas, datos: [[…]]}} */
 export function nube({ hojas = {}, propiedades = { ROUTE_TOKEN: 'clavedeprueba' }, calendarios = null } = {}) {
-  const n = { hojas: new Map(Object.entries(hojas).map(([k, o]) => [k, new Hoja(k, o)])), prop: { ...propiedades }, cal: calendarios && calendarios.map((c) => new Calendario(c)), registro: [], cerrojo: 0 };
+  const n = { hojas: new Map(Object.entries(hojas).map(([k, o]) => [k, new Hoja(k, o)])), prop: { ...propiedades }, cal: calendarios && calendarios.map((c) => new Calendario(c)), registro: [], cerrojo: 0, llamadas: [], contesta: () => 201, disparadores: [], adelanto: 0, alDormir: null };
+  /** El reloj de la nube: dormir no espera de verdad, lo adelanta. */
+  class Fecha extends Date { constructor(...a) { super(...(a.length ? a : [Fecha.now()])); } static now() { return Date.now() + n.adelanto; } }
+  const bytes = (b) => { if (!Array.isArray(b) && Object.prototype.toString.call(b) !== '[object Array]') throw new Error('No es una lista de bytes'); return Buffer.from(b.map((x) => { if (!Number.isInteger(x) || x < -128 || x > 127) throw new Error('Byte fuera de rango: ' + x); return x & 255; })); }, conSigno = (b) => [...b].map((x) => (x > 127 ? x - 256 : x));
   const sinPermiso = () => { throw new Error('No tienes permiso para llamar a CalendarApp.'); };
   const libro = { getSheetByName: (k) => n.hojas.get(k) || null, insertSheet: (k) => { const h = new Hoja(k); n.hojas.set(k, h); return h; }, getRange: (t) => { const i = t.lastIndexOf('!'), h = n.hojas.get(t.slice(0, i).replace(/^'|'$/g, '')); if (!h) throw new Error('No se ha encontrado el intervalo'); return rango(h, t.slice(i + 1)); } };
   n.contexto = {
     SpreadsheetApp: { openById: () => libro, flush() {} },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => n.prop[k] ?? null, setProperty: (k, v) => { n.prop[k] = String(v); } }) },
+    Date: Fecha,
+    PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => n.prop[k] ?? null, setProperty: (k, v) => { if (String(v).length > 9000) throw new Error('La propiedad pasa de 9 kB.'); n.prop[k] = String(v); }, deleteProperty: (k) => { delete n.prop[k]; } }) },
+    UrlFetchApp: { fetch: (url, o) => { const r = { url, ...o, en: Fecha.now() }; n.llamadas.push(r); const c = n.contesta(r); if (c instanceof Error) throw c; return { getResponseCode: () => c }; } },
+    ScriptApp: { getProjectTriggers: () => [...n.disparadores], deleteTrigger: (t) => { n.disparadores = n.disparadores.filter((x) => x !== t); }, newTrigger: (f) => ({ timeBased: () => ({ everyMinutes: (m) => ({ create: () => { if (![1, 5, 10, 15, 30].includes(m)) throw new Error('Minutos no válidos'); const t = { getHandlerFunction: () => f, m }; n.disparadores.push(t); return t; } }) }) }) },
     LockService: { getScriptLock: () => ({ waitLock() { if (n.cerrojo) throw new Error('cerrojo ocupado'); n.cerrojo = 1; }, releaseLock() { n.cerrojo = 0; } }) },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: (t) => ({ texto: t, setMimeType() { return this; } }) },
-    Utilities: { getUuid: randomUUID, formatDate: (d, tz, f) => { const p = partes(d, tz); return f.replace('yyyy', p.year).replace('MM', p.month).replace('dd', p.day).replace('HH', p.hour).replace('mm', p.minute); } },
+    Utilities: { getUuid: () => randomUUID(), DigestAlgorithm: { SHA_256: 'sha256' }, computeDigest: (a, b) => conSigno(createHash(a).update(bytes(b)).digest()), computeHmacSha256Signature: (v, k) => conSigno(createHmac('sha256', bytes(k)).update(bytes(v)).digest()), base64EncodeWebSafe: (b) => bytes(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_'),
+      sleep: (ms) => { if (ms > 300000) throw new Error('Como mucho, cinco minutos.'); if (n.cerrojo) throw new Error('Dormido con el cerrojo echado'); n.adelanto += ms; if (n.alDormir) n.alDormir(ms); },
+       formatDate: (d, tz, f) => { const p = partes(d, tz); return f.replace('yyyy', p.year).replace('MM', p.month).replace('dd', p.day).replace('HH', p.hour).replace('mm', p.minute); } },
     Logger: { log: (t) => n.registro.push(String(t)) },
     console: { log() {}, warn: (...a) => n.registro.push('aviso: ' + a.map((x) => (x && x.message) || x).join(' ')), error: (...a) => n.registro.push('error: ' + a.map(String).join(' ')) },
     CalendarApp: n.cal ? {

@@ -4,7 +4,7 @@ import { pantallas, acciones, entradas, envios, pintarPronto } from '../nucleo/p
 import { esc, hhmm, num, aNum, entre, plural, durTxt, reloj, fechaCorta, haceTxt, plano } from '../nucleo/util.js';
 import { TIPOS } from '../nucleo/config.js';
 import { ic } from '../nucleo/iconos.js';
-import { aro, hoja, rehoja, cerrarHoja, confirmar, aviso, vibrar, medidor } from '../nucleo/ui.js';
+import { cifras, hoja, rehoja, cerrarHoja, confirmar, aviso, vibrar, medidor } from '../nucleo/ui.js';
 import { quitarAviso } from '../nucleo/movil.js';
 import { despertarAudio } from '../nucleo/sonido.js';
 import * as nav from '../nucleo/nav.js';
@@ -23,20 +23,20 @@ function barra(w) {
   return `<section class="desc ${d.queda ? '' : 'ya'}" data-clave="desc" aria-label="Descanso"><div class="desc-b" data-tic="barra" style="transform:scaleX(${d.queda / d.total})"></div>
     <span class="desc-t disp num" role="timer" data-tic="desc">${textoDescanso(w, d)}</span>${d.queda ? '<button class="chip" data-a="desc-mas" data-d="-15">−15</button><button class="chip" data-a="desc-mas" data-d="30">+30</button>' : ''}<button class="btn-ic llano" data-a="desc-fuera" aria-label="${d.queda ? 'Saltar el descanso' : 'Quitar'}">${ic(d.queda ? 'saltar' : 'x', 18)}</button></section>`;
 }
-const textoDescanso = (w, d) => (d.queda ? reloj(d.queda * 1000) : `A por ella<small>${reloj(Date.now() - w.restEndsAt + (w.restLen || 0) * 1000)} desde la última serie</small>`);
+const textoDescanso = (w, d) => (d.queda ? cifras(reloj(d.queda * 1000)) : `A por ella<small>${reloj(Date.now() - w.restEndsAt + (w.restLen || 0) * 1000)} desde la última serie</small>`);
 
 function tarjeta(w) {
   const ex = cur(w), d = D.borradorSerie(w, ex), prev = E.anteriores(D.sesiones(), ex.name, w.startedAt), h = prev[0], n = (ex.sets || []).length; let mejor = null;
   for (const x of prev) { const m = E.mejorSerie(x.ex); if (m && (!mejor || m.v > mejor.v)) mejor = m; }
   const misma = h && h.ex.sets[n], sig = w.exercises[(w.idx || 0) + 1], p = D.plan(), plan = p && p.type === w.type && p.objective && p.at < w.startedAt && p.at > (D.sesiones()[0] ? D.sesiones()[0].startedAt : 0) ? p.objective : '';
-  return aro(`<div class="aro-dentro" style="padding:14px 16px 16px;gap:12px"><div class="fila entre"><button class="ej-nom" data-a="ej-nombre">${esc(ex.name)}${ic('lapiz', 15)}</button>${w.exercises.length > 1 ? `<button class="btn-ic llano" data-a="ej-quitar" aria-label="Quitar ${esc(ex.name)}">${ic('x', 18)}</button>` : ''}</div>
+  return `<section class="ent-ej" data-clave="ej-${esc(plano(ex.name))}" data-pasa="ej:${w.idx || 0}" aria-label="${esc(ex.name)}"><div class="fila entre"><button class="ej-nom" data-a="ej-nombre">${esc(ex.name)}${ic('lapiz', 15)}</button>${w.exercises.length > 1 ? `<button class="btn-ic llano" data-a="ej-quitar" aria-label="Quitar ${esc(ex.name)}">${ic('x', 18)}</button>` : ''}</div>
     ${plan && plano(plan).includes(plano(ex.name)) ? `<div class="objetivo"><span class="etiq">Objetivo de Claude</span><span>${esc(plan)}</span></div>` : ''}
     <div class="cajas"><div><span class="etiq">${h ? 'El ' + fechaCorta(h.s.startedAt) : 'La última vez'}</span><b>${h ? E.seriesTxt(h.ex) : 'Es la primera'}</b></div><div><span class="etiq">Tu mejor serie</span><b>${mejor ? num(mejor.kg, 2) + ' × ' + mejor.reps : '–'}</b></div></div>
     ${n ? `<div class="series">${ex.sets.map((s, i) => `<button class="serie ${s.at === reciente ? 'nueva' : ''}" data-clave="s${s.at || i}" data-a="serie-abrir" data-i="${i}" aria-label="Cambiar la serie ${i + 1}"><i>${i + 1}</i><b>${num(s.kg, 2)} kg × ${s.reps}</b><span class="nota corta">${esc(E.etiquetas(s.tags))}</span><span class="pista num">${s.at ? hhmm(s.at) : ''}</span></button>`).join('')}</div>` : ''}
     <div class="fila entre base-t"><b class="f15">Serie ${n + 1}</b>${misma ? `<span class="nota num">la otra vez, ${num(misma.kg, 2)} × ${misma.reps}</span>` : ''}</div>
     ${medidor('ser', 'kg', d.kg, 2.5, 'kilos')}${medidor('ser', 'reps', d.reps, 1, 'repeticiones')}${etiquetasHtml('ser', d.tags || {})}
     <button class="btn btn-acc guarda" data-a="serie-guardar">Guardar serie</button>
-    ${n && sig ? `<button class="btn-llano centro" data-a="ej-elegir" data-i="${(w.idx || 0) + 1}">Siguiente: <b class="soft">${esc(sig.name)}</b></button>` : ''}</div>`, { radio: 26, borde: 2 });
+    ${n && sig ? `<button class="btn-llano centro" data-a="ej-elegir" data-i="${(w.idx || 0) + 1}">Siguiente: <b class="soft">${esc(sig.name)}</b></button>` : ''}</section>`;
 }
 
 function ejercicios(w) {
@@ -90,7 +90,7 @@ acciones['serie-abrir'] = (el) => {
 };
 
 // ---------- ejercicios ----------
-acciones['ej-elegir'] = (el) => { D.cambiarEntreno((w) => { w.idx = +el.dataset.i; }); vibrar(8); const a = document.querySelector('#app .aro'); if (a && a.getBoundingClientRect().top < 0) scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); };
+acciones['ej-elegir'] = (el) => { D.cambiarEntreno((w) => { w.idx = +el.dataset.i; }); vibrar(8); const a = document.querySelector('#app .ent-ej'); if (a && a.getBoundingClientRect().top < 0) scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); };
 acciones['ej-ordenar'] = () => { ordenando = !ordenando; pintarPronto(); };
 acciones['ej-mover'] = (el) => { const i = +el.dataset.i, j = i + +el.dataset.d; D.cambiarEntreno((w) => { if (j < 0 || j >= w.exercises.length) return; const actual = cur(w); [w.exercises[i], w.exercises[j]] = [w.exercises[j], w.exercises[i]]; w.idx = w.exercises.indexOf(actual); }); D.recordarPlantilla(); };
 acciones['ej-quitar'] = () => {

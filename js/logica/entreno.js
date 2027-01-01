@@ -98,6 +98,11 @@ export function diasEntrenados(sesiones, hoy = clave(), n = 7) {
 }
 
 /** Entreno en curso en texto corto, para pegarlo en un chat. */
+/** Las últimas doce semanas, de la más vieja a esta, para el corte del tronco. `anchos`: las series de cada una comparadas con la mejor (0-1); `luz`: cuánto se enciende, más cuanto más cerca. */
+export function semanas(sesiones, hoy = clave(), n = 12) {
+  const lunes = lunesDe(hoy), l = Array(n).fill(0); for (const s of sesiones) { const k = n - 1 - Math.round(diasEntre(lunesDe(clave(s.startedAt)), lunes) / 7); if (k >= 0 && k < n) l[k] += contarSeries(s); }
+  const tope = Math.max(1, ...l), r = (v) => Math.round(v * 100) / 100; return { anchos: l.map((v) => r(v / tope)), luz: l.map((v, k) => (!v ? 0 : k === n - 1 ? 1 : r((0.4 + (0.45 * v) / tope) * 0.84 ** (n - 2 - k)))) };
+}
 export function enTexto(w, ahora = Date.now()) {
   const l = (w.exercises || []).filter((e) => (e.sets || []).length).map((e) => '- ' + e.name + ': ' + (e.sets || []).map((s) => num(+s.kg, 2) + '×' + s.reps + (etiquetas(s.tags) ? ' (' + etiquetas(s.tags) + ')' : '')).join(', '));
   const quedan = (w.exercises || []).filter((e) => !(e.sets || []).length).map((e) => e.name);

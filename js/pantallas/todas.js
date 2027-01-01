@@ -16,5 +16,7 @@ import './raices.js';
 import './rumbo.js';
 import './duda.js';
 import './practica.js';
+import './leer.js';
 import './cierre.js';
 import './ajustes.js';
+import './avisos.js';

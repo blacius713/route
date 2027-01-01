@@ -27,12 +27,13 @@ export const practicaTxt = (o) => `${PRACTICAS[o.tipo].nombre}, ${o.min} min, ${
 
 // ---------- lo previsto y lo hecho ----------
 /** Los siete días que acaban hoy. Solo compara lo que tú habías puesto: sin previsión no hay desvío. */
-export function previsto({ eventos = [], foco = [], medita = [], tareas = [], practica = null }, hoy = clave(), ahora = Date.now()) {
+export function previsto({ eventos = [], foco = [], medita = [], tareas = [], practica = null, lectura = null }, hoy = clave(), ahora = Date.now()) {
   const ini = sumarDias(hoy, -6), en = (k) => k >= ini && k <= hoy, out = [], pon = (txt, hecho, de) => { if (de) out.push({ txt, hecho, de }); };
   const mios = eventos.filter((e) => e.origen === 'route' && en(e.dia) && (e.hecho || e.fin <= ahora)), ent = mios.filter((e) => e.tipo === 'entreno'), est = [...new Set(mios.filter((e) => e.tipo === 'estudio').map((e) => e.dia))];
   const conFoco = new Set(foco.filter(([, d]) => suma((d && d.items) || [], (x) => x.min) > 0).map(([k]) => k)), t = tareas.filter((x) => x.para && en(x.para) && (x.hecha || x.para < hoy));
   pon('Entrenos del calendario', ent.filter((e) => e.hecho).length, ent.length); pon('Días de estudio con foco', est.filter((k) => conFoco.has(k)).length, est.length); pon('Tareas con fecha', t.filter((x) => x.hecha).length, t.length);
   if (practica) pon('Días de práctica', Math.min(practica.dias, medita.filter(([k, d]) => en(k) && d && (d.items || []).length).length), practica.dias);
+  if (lectura && lectura.obj) { const { que, n } = lectura.obj, l = lectura.items.filter((x) => en(clave(x.ini))); pon({ dias: 'Días de lectura', min: 'Minutos de lectura', pag: 'Páginas leídas' }[que], Math.min(n, que === 'dias' ? new Set(l.map((x) => clave(x.ini))).size : suma(l, (x) => x[que])), n); }
   return out;
 }
 
@@ -85,6 +86,7 @@ ${columnas.join(' | ')}
   - practica: «nombre / minutos / días / momento», por ejemplo «Respiración lenta / 5 min / 4 días / antes de dormir».
   - tarea: el siguiente paso, corto y que se entienda solo.
   - duda: algo que quiero seguir pensando.
+  - lectura: algo que merezca la pena leer, «título / autor».
 - para: AAAA-MM-DD si tiene fecha; si no, vacío.
 - hora y enlace: casi siempre vacíos.
 Si la pestaña no existe, créala con esa cabecera. No inventes fechas. Enséñame las filas antes de escribirlas y, al acabar, dime cuántas has añadido.`;

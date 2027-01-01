@@ -17,7 +17,7 @@ const suavizar = (l) => l.map((_, i) => media(l.slice(Math.max(0, i - 2), i + 1)
 function principal(l) {
   if (!l.length) return vacio('bascula', 'Sin pesajes todavía', 'Apunta el primero aquí abajo o hazlo con una foto de la báscula.');
   const s = suavizar(l), real = s[s.length - 1], hace = l[l.length - 1], atras = Math.min(4, l.length - 1), dif = real - s[s.length - 1 - atras], quieto = Math.abs(dif) < 0.25, ult = l.slice(-12), linea = s.slice(-12), sube = dif > 0;
-  return `<section class="tarjeta luz"><div class="fila entre base-t"><h2 class="etiq">Tu peso real</h2><span class="nota">${mayus(diaTxt(clave(hace.at)))}, ${num(hace.kg)} kg</span></div><p class="peso-g disp">${num(real)}<small> kg</small></p>
+  return `<section class="tarjeta"><div class="fila entre base-t"><h2 class="etiq">Tu peso real</h2><span class="nota">${mayus(diaTxt(clave(hace.at)))}, ${num(hace.kg)} kg</span></div><p class="peso-g disp">${num(real)}<small> kg</small></p>
     <p class="nota f15">${l.length < 3 ? 'Con tres pesajes empezará a ser fiable.' : quieto ? `Sin cambio real en los últimos ${atras + 1} pesajes.` : `${sube ? 'Sube' : 'Baja'} ${num(Math.abs(dif))} kg en los últimos ${atras + 1} pesajes.`}</p>
     ${ult.length > 1 ? grafica({ puntos: ult.map((w) => ({ v: w.kg, et: fechaCorta(w.at) })), linea, banda: BANDA, sel: punto, accion: 'peso-punto', formato: (v, corto) => num(v) + (corto ? '' : ' kg'), titulo: 'Pesajes' }) : ''}<p class="pista">La línea es la media de tres pesajes. La franja (±${num(BANDA)} kg) es agua y comida: lo que cambia de un día a otro sin que cambies tú.</p></section>`;
 }

@@ -1,54 +1,86 @@
-/* Route · hojas: foco, tareas y frentes. */
-.pestanas .cuenta{display:inline-block;margin-left:6px;min-width:18px;padding:0 5px;border-radius:9px;background:var(--a30);color:var(--core);font:700 11px/18px var(--fb);text-align:center}
+/* Route · Avance: foco, tareas y frentes. */
+.pestanas .cuenta{margin:1px 0 0 4px;color:var(--core);font:620 13px/1.2 var(--fb);font-stretch:88%;letter-spacing:0}
 
-.fo{display:flex;flex-direction:column;gap:14px}
-.fo-fases{min-height:52px;display:flex;align-items:center;justify-content:center}
-.fo-fases .segs{width:100%}
-.fo-fases .seg small{font-size:11.5px}
-.fo-t{position:relative;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center}
-.fo-n{font-size:60px;line-height:1;letter-spacing:-.03em}
-.fo-n:not(:empty){font-feature-settings:'tnum'}
-.fo-pips{display:flex;gap:7px;margin-top:10px;height:8px}
-.fo-pips i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.14)}
-.fo-pips i.on{background:var(--acc)}
-.fo-pips i.ya{background:none;box-shadow:inset 0 0 0 2px var(--acc)}
-.fo-ex{align-self:center;max-width:100%;border-color:rgba(255,77,125,.5);color:#FF9DB6}
-.fo-ex.p-raices,.fo-ex.p-cielo{border-color:var(--a45);color:var(--core)}
-.fo-idea{display:flex;align-items:center;gap:14px;padding:14px 8px 14px 14px;border-radius:20px;background:var(--a08);border:1px solid var(--a30)}
-.fo-idea>i{width:52px;height:52px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--a12);color:var(--core)}
-.fo-mas{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
+/* ---------- el foco: la corona es el reloj y es el botón ---------- */
+.fo{display:flex;flex-direction:column;gap:20px}
+.fo-aro{position:relative;width:min(324px,80vw,46dvh);aspect-ratio:1;margin:0 auto;border-radius:50%;display:block;flex-shrink:0}
+.fo-aro:focus-visible{outline-offset:2px;border-radius:50%}
+.fo-t{position:relative;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;text-align:center}
+.fo-n{font-size:clamp(54px,17.6vw,76px);line-height:.95;letter-spacing:-.05em!important;font-weight:560}
+.fo-t .nota{font-size:14px;max-width:150px;text-wrap:balance}
+.fo-pips{display:flex;gap:6px;margin-top:9px;height:6px}
+.fo-pips i{width:6px;height:6px;border-radius:50%;background:var(--pista)}
+.fo-pips i.on{background:var(--core)}
+.fo-pips i.ya{background:none;box-shadow:inset 0 0 0 1.5px var(--core)}
+.pausa .fo-n{opacity:.55}
+.pausa .corona .enc{opacity:.5}
+/* qué toca: como los modos de una cámara, debajo del objeto */
+.fo-fases{display:flex;justify-content:center;gap:2px;margin:-4px -6px}
+.fo-fases button{min-height:52px;padding:7px 13px 8px;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:15.5px;font-weight:560;color:var(--dim);line-height:1.25;border-radius:14px}
+.fo-fases button small{font-size:12.5px;font-weight:450;color:var(--dim)}
+.fo-fases button.on{color:var(--text)}.fo-fases button.on small{color:var(--core)}
+.fo-fase{font:600 20px/1.2 var(--fd);font-stretch:108%;letter-spacing:-.022em;text-align:center}
+.fo-que{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;max-width:100%;align-self:center;padding:0 14px;border-radius:14px;color:var(--soft);font-size:16px}
+.fo-que b{font-weight:590;color:var(--text)}
+.fo-que .ic{color:var(--dim)}
+.fo-que .col{align-items:center;gap:1px}
+.fo-ex{align-self:center;max-width:100%;background:var(--ojo-f);color:var(--ojo)}
+.fo-ex .ic{color:inherit}
+.fo-idea{display:flex;align-items:center;gap:14px;padding:4px 0}
+.fo-idea>i{width:30px;flex:none;display:grid;place-items:center;color:var(--core)}
+.fo-mas{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px}
 .fo-mas .btn{padding:0 6px}
+/* lo que rodea al foco, en tres columnas como las características de un objeto */
+.fo-spec{display:grid;grid-template-columns:1fr 1fr 1.1fr;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.fo-spec button{min-height:72px;padding:12px 8px 12px 14px;display:flex;flex-direction:column;justify-content:center;gap:3px;min-width:0;border-radius:0;--hunde:0}
+.fo-spec button:first-child{padding-left:0}
+.fo-spec button+button{border-left:1px solid var(--line)}
+.fo-spec b{font-weight:570;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 
-.fo-sem{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
-.fo-sem button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:4px 0;border-radius:10px}
-.fo-sem small{font-size:12px;color:var(--muted);font-weight:500}
-.fo-b{height:72px;width:100%;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--line2)}
-.fo-b i{width:18px;border-radius:4px 4px 0 0;background:var(--a45);transition:height .4s var(--ease),background .2s}
-.fo-sem .on i{background:var(--acc)}.fo-sem .on small{color:var(--text);font-weight:700}
-.fo-ramas{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:12px}
-.fo-ramas li{display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:14px;align-items:baseline}
-.fo-ramas i{grid-column:1/-1;height:4px;border-radius:2px;background:var(--a60)}
+/* los últimos siete días: brotes finos, más altos cuanto más rato */
+.fo-sem{display:grid;grid-template-columns:repeat(7,1fr);gap:0}
+.fo-sem button{display:flex;flex-direction:column;align-items:center;gap:8px;padding:6px 0 4px;border-radius:10px;--hunde:0}
+.fo-sem small{font-size:12.5px;color:var(--dim);font-weight:500}
+.fo-b{height:84px;width:100%;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--line)}
+.fo-b i{width:3px;border-radius:2px 2px 0 0;background:var(--a60);position:relative;transition:height .45s var(--ease)}
+.fo-b i::before,.fo-b i::after{content:'';position:absolute;background:inherit}
+.fo-b i::before{right:1px;bottom:calc(100% - 3px);width:10px;height:7px;border-radius:0 100% 0 100%;transform-origin:100% 100%;rotate:10deg}
+.fo-b i::after{left:1px;bottom:calc(100% - 2px);width:12.5px;height:8.5px;border-radius:100% 0 100% 0;transform-origin:0 100%;rotate:-16deg}
+.fo-b i[style*=":0%"]{visibility:hidden}
+.fo-sem .on i{background:var(--acc)}.fo-sem .on small{color:var(--text);font-weight:620}
+.fo-ramas{display:flex;flex-direction:column;gap:13px;padding-top:4px}
+.fo-ramas li{display:grid;grid-template-columns:1fr auto;gap:5px 10px;font-size:15px;align-items:baseline}
+.fo-ramas i{grid-column:1/-1;height:2px;border-radius:1px;background:var(--a60)}
 
-.nueva{display:flex;gap:8px;align-items:center}
-.nueva .btn-ic{width:50px;height:50px}
-.plegado summary{min-height:44px;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;list-style:none}
+/* ---------- escribir algo nuevo: una línea, no una caja ---------- */
+.nueva{display:flex;gap:4px;align-items:center;border-bottom:1px solid var(--line2);transition:border-color .15s}
+.nueva:focus-within{border-color:var(--core)}
+.nueva .campo,.nueva .campo:focus{background:none;box-shadow:none;padding:0;border-radius:0;font-size:19px;min-height:56px;letter-spacing:-.012em}
+.nueva .btn-ic{margin-right:-12px}
+.plegado summary{min-height:50px;display:flex;align-items:center;gap:10px;font-size:14.5px;font-weight:550;color:var(--muted);cursor:pointer;list-style:none;border-radius:10px;--hunde:0}
 .plegado summary::-webkit-details-marker{display:none}
-.plegado summary::before{content:'';width:7px;height:7px;border:solid var(--dim);border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .2s var(--ease)}
+.plegado summary::before{content:'';width:7px;height:7px;border:solid currentColor;border-width:0 1.8px 1.8px 0;transform:rotate(-45deg);transition:transform var(--t-pieza) var(--pieza)}
 .plegado[open] summary::before{transform:rotate(45deg)}
+@supports (interpolate-size:allow-keywords){.plegado{interpolate-size:allow-keywords}.plegado::details-content{height:0;overflow:clip;opacity:0;transition:height .3s var(--ease),opacity .2s,content-visibility .3s allow-discrete}.plegado[open]::details-content{height:auto;opacity:1}}
 
-.frs{display:flex;flex-direction:column;gap:10px}
-.fr{display:flex;align-items:center;gap:6px;border-radius:18px;background:var(--fill);border:1px solid var(--line);padding-right:10px}
-.fr-b{flex:1;min-width:0;min-height:76px;padding:13px 6px 13px 16px;display:flex;flex-direction:column;justify-content:center;gap:4px}
-.fr-n{font-size:14px;line-height:1.4;color:var(--soft);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.atras .tareas{margin:-4px 0}
-.rss{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:18px;background:var(--fill);padding:4px 16px}
-.rs{display:flex;flex-direction:column;gap:8px;padding:10px 0 14px}
-.rs .btn-ic{margin-right:-10px}
-.rs+.rs{border-top:1px solid rgba(255,255,255,.07)}
-.rs small{font-size:12.5px;color:var(--muted)}
+/* ---------- frentes ---------- */
+.frs{display:flex;flex-direction:column;margin-top:-8px}
+.fr{display:flex;align-items:center;gap:4px;position:relative}
+.fr+.fr{border-top:1px solid var(--line)}
+.fr>.btn-ic{margin-right:-12px}
+.fr-b{flex:1;min-width:0;min-height:84px;padding:17px 0;display:flex;flex-direction:column;justify-content:center;gap:4px;border-radius:12px;--hunde:0}
+.fr-b b.f16{font:610 20px/1.2 var(--fd);font-stretch:106%;letter-spacing:-.024em}
+.fr-n{font-size:15px;line-height:1.42;color:var(--soft);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tarjeta.atras{background:var(--ojo-f);border-radius:22px;padding:16px 18px}
+.tarjeta.atras .tareas{margin:-6px 0}
+.rss{display:flex;flex-direction:column}
+.rs{display:flex;flex-direction:column;gap:9px;padding:13px 0 16px}
+.rs .btn-ic{margin-right:-12px}
+.rs+.rs{border-top:1px solid var(--line)}
+.rs small{font-size:13px;color:var(--muted)}
 .bjs{display:flex;flex-direction:column}
-.bj{display:flex;flex-direction:column;gap:10px;padding:12px 0}
-.bj+.bj{border-top:1px solid rgba(255,255,255,.07)}
-.bj:first-child{padding-top:0}.bj:last-child{padding-bottom:0}
-.bj small{font-size:12.5px;color:var(--muted)}
+.bj{display:flex;flex-direction:column;gap:11px;padding:14px 0}
+.bj+.bj{border-top:1px solid var(--line)}
+.bj:first-child{padding-top:0}
+.bj small{font-size:13px;color:var(--muted)}
 .bj .btn-peq{flex:1}

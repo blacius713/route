@@ -10,10 +10,11 @@ import * as D from '../datos.js';
 import * as M from '../motor/practica.js';
 import { PRACTICAS } from '../logica/practicas.js';
 import { vaPractica } from '../logica/rumbo.js';
-import { anillos, rio, alAgua } from '../dibujo/anillos.js';
+import { rio, alAgua } from '../dibujo/rio.js';
+import { objeto } from '../dibujo/objeto.js';
 
 const minutos = (tipo) => { const l = PRACTICAS[tipo].minutos, m = (D.cfgMedita().min || {})[tipo]; return l.includes(m) ? m : l[0]; };
-const dibujo = (tipo, clase = '') => (tipo === 'rio' ? `<div class="pr-rio ${clase}" data-a="pr-suelta" data-clave="dib" data-fijo="rio">${rio()}</div>` : `<div class="pr-dib ${clase}" data-clave="dib" data-fijo="dib${clase}">${anillos()}</div>`);
+const dibujo = (tipo, clase = '') => (tipo === 'rio' ? `<div class="pr-rio ${clase}" data-a="pr-suelta" data-clave="dib" data-fijo="rio">${rio()}</div>` : `<div class="pr-dib ${clase}" data-clave="dib" data-fijo="dib${clase}">${objeto('piedra', 'viva')}</div>`);
 
 function antes(tipo, P) {
   const c = D.cfgMedita(), voz = P.aire || P.guion.length; return `${cabecera(P.nombre, P.corto)}${dibujo(tipo, 'quieto')}<p class="f16 soft centro pr-que">${P.que}</p>

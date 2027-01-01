@@ -1,52 +1,66 @@
 /* Route · calendario y tareas. */
-.cal{border-radius:22px;background:var(--fill);border:1px solid var(--line);padding:10px 10px 2px;display:flex;flex-direction:column;gap:4px;touch-action:pan-y}
-.cal-cab{display:flex;align-items:center;gap:4px;padding-left:8px;min-height:44px}
-.cal-cab .chip{min-height:36px;padding:0 13px}
-.cal-sem,.cal-dias{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
-.cal-sem span{text-align:center;font-size:12px;font-weight:600;color:var(--dim);padding:4px 0}
-.cal-dias{animation:aparece .25s ease-out}
-.cal-d{height:46px;border-radius:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:15px;font-weight:500;color:var(--soft);font-variant-numeric:tabular-nums;position:relative;transition:background .15s,color .15s}
-.cal-d.fuera{color:#7A7A7A}
-.cal-d.hoy{color:var(--core);font-weight:700;box-shadow:inset 0 0 0 1.5px var(--a45)}
-.cal-d.sel{background:var(--acc);color:var(--sobre);font-weight:700;box-shadow:0 0 calc(12px*var(--k)) var(--a45)}
+.cal{display:flex;flex-direction:column;gap:2px;margin:-10px -8px 0;touch-action:pan-y}
+.cal-cab{display:flex;align-items:center;padding-left:8px;min-height:54px}
+.cal-cab h2{font-size:25px;line-height:1.1}
+.cal-cab .chip{min-height:38px;padding:0 13px;margin-right:4px}
+.cal-sem,.cal-dias{display:grid;grid-template-columns:repeat(7,1fr)}
+.cal-sem span{text-align:center;font-size:12.5px;font-weight:500;color:var(--dim);padding:2px 0 6px}
+.cal-v{position:relative;overflow-x:clip}
+.cal~.seccion>h2,.cal~.seccion .sec-cab h2{font:620 19px/1.2 var(--fd);font-stretch:108%;letter-spacing:-.025em;color:var(--text)}
+.cal-dias{position:relative;isolation:isolate}
+.cal-d{height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:16px;font-weight:500;color:var(--soft);position:relative;--hunde:0;border-radius:16px}
+.cal-d.fuera{color:var(--dim);font-weight:430}
+.cal-d.hoy{color:var(--core);font-weight:700}
+.cal-d.sel{color:var(--sobre);font-weight:660}
+/* lo elegido va sobre una hoja: la misma forma que las casillas y los puntos */
+.cal-d.sel::before{content:'';position:absolute;z-index:-1;inset:3px calc(50% - 22px);background:var(--acc);border-radius:var(--forma)}
 .cal-p{display:flex;gap:3px;height:5px}
-.cal-p i{width:5px;height:5px;border-radius:50%;background:var(--c)}
+.cal-p i{width:5px;height:5px;border-radius:50%;background:color-mix(in oklab,var(--c),#000 var(--hondo))}
+.cal-d.sel .cal-p i:not(.hueco){background:var(--sobre)}
 .cal-p i.hueco{background:none;box-shadow:inset 0 0 0 1.2px var(--muted)}
-.cal-d.sel .cal-p i{background:var(--sobre)}.cal-d.sel .cal-p i.hueco{background:none;box-shadow:inset 0 0 0 1.2px var(--sobre)}
-.cal-d.con-ex:not(.sel)>span:first-child{text-decoration:underline 2px #E0457B;text-underline-offset:3px}
-.cal-asa{height:36px;display:flex;align-items:center;justify-content:center;color:var(--dim);position:relative}
-.cal-asa::after{content:'';position:absolute;inset:-8px 0 -10px}
+.cal-d.sel .cal-p i.hueco{box-shadow:inset 0 0 0 1.2px var(--sobre)}
+.cal-d.con-ex:not(.sel)>span:first-child{box-shadow:0 2px 0 #E0457B}
+.cal-asa{height:36px;display:flex;align-items:center;justify-content:center;color:var(--dim);position:relative;border-radius:12px;--hunde:0}
+.cal-asa::after{content:'';position:absolute;inset:-4px 0 -10px}
 
-.examen{display:flex;align-items:center;gap:10px;min-height:54px;max-width:260px;padding:6px 16px 6px 12px;border-radius:16px;border:1px solid rgba(224,69,123,.5);background:rgba(224,69,123,.1);text-align:left}
-.examen b.disp{font-size:24px;min-width:30px;text-align:center;color:#FF9DBD}
-.examen small{font-size:12px;color:var(--muted)}
+.examen{display:flex;align-items:center;gap:14px;min-height:66px;max-width:290px;padding:9px 20px 10px 17px;border-radius:19px;background:color-mix(in srgb,#E0457B 15%,transparent)}
+.ex-n{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:34px}
+.ex-n b{font-size:30px;line-height:1}.ex-n.hoy b{font-size:19px;line-height:1.3}
+.examen small{font-size:13px;color:var(--muted)}
 
-.evs{display:flex;flex-direction:column;gap:8px}
-.ev{display:flex;align-items:center;gap:8px;border-radius:16px;background:var(--fill);border:1px solid var(--line);padding-right:6px;position:relative}
-.ev.ya{border-color:var(--c);background:color-mix(in srgb,var(--c) 10%,transparent)}
-.ev-b{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:58px;padding:9px 6px 9px 12px;text-align:left}
-.ev-h{width:42px;flex-shrink:0;font-size:12px;line-height:1.35;color:var(--muted);display:flex;flex-direction:column}
-.ev-h b{font-size:14px;color:var(--text);font-weight:600}
-.ev-c{align-self:stretch;width:4px;border-radius:2px;background:var(--c);flex-shrink:0;margin:2px 0}
-.ev-t{font-size:15px;font-weight:600;line-height:1.3;display:flex;align-items:center;gap:6px;overflow-wrap:anywhere}
-.ev-t .ic{color:var(--c)}
-.ev small{font-size:12.5px;color:var(--muted);line-height:1.35}
-.ev small b{color:var(--text)}
-.ev.pasado .ev-t{color:var(--muted)}.ev.pasado .ev-c{opacity:.5}
+/* el día como una línea de tiempo: la hora, una hoja del color de lo que es y el nombre */
+.evs{display:flex;flex-direction:column}
+.ev{display:flex;align-items:center;gap:4px;position:relative}
+.ev-b{flex:1;min-width:0;display:grid;grid-template-columns:46px 12px minmax(0,1fr);gap:0 13px;align-items:start;min-height:64px;padding:12px 0;border-radius:12px;--hunde:0}
+.ev-h{font-size:13px;line-height:1.35;color:var(--dim);display:flex;flex-direction:column}
+.ev-h b{font-size:15px;color:var(--text);font-weight:570}
+.ev-c{position:relative;align-self:stretch}
+.ev-c::before{content:'';position:absolute;left:5.5px;top:20px;bottom:-14px;width:1px;background:var(--line)}
+.ev-c::after{content:'';position:absolute;left:0;top:4px;width:12px;height:12px;background:color-mix(in oklab,var(--c),#000 var(--hondo));border-radius:var(--forma)}
+.ev:last-child .ev-c::before{display:none}
+.ev-t{font-size:16px;font-weight:580;line-height:1.3;display:flex;align-items:center;gap:6px;overflow-wrap:anywhere}
+.ev-t .ic{color:color-mix(in oklab,var(--c),#000 var(--hondo))}
+.ev small{font-size:13.5px;color:var(--muted);line-height:1.4}
+.ev small b{color:var(--text);font-weight:640}
+.ev.ya .ev-c::after{box-shadow:0 0 0 5px color-mix(in srgb,var(--c) 26%,transparent)}
+.ev.pasado .ev-t{color:var(--muted)}.ev.pasado .ev-h b{color:var(--muted)}.ev.pasado .ev-c::after{opacity:.45}
+.ev>.btn-ic{margin-right:-10px}
 
 .siete{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
-.dia-c{height:44px;border-radius:12px;border:1.5px solid var(--line2);background:var(--fill);font-size:14px;font-weight:600;color:#C8C8C8;text-align:center}
-.dia-c.on{border-color:var(--core);background:var(--a18);color:#fff}
+.dia-c{height:48px;border-radius:14px;background:var(--fill2);font-size:15px;font-weight:560;color:var(--soft);text-align:center}
+.dia-c.on{background:var(--a45);color:var(--text);font-weight:640}
 
-/* tareas */
+/* tareas: cada casilla es una hoja, y hecha se enciende, como en la planta */
 .tareas{display:flex;flex-direction:column}
-.tarea{display:flex;align-items:center;min-height:52px;position:relative}
-.tarea+.tarea{border-top:1px solid rgba(255,255,255,.055)}
-.caja{width:48px;height:48px;margin-left:-10px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
-.caja i{width:24px;height:24px;border-radius:9px;border:1.8px solid rgba(255,255,255,.3);display:flex;align-items:center;justify-content:center;transition:background .18s,border-color .18s,transform .25s var(--ease)}
-.caja .ic{opacity:0;transform:scale(.4);transition:opacity .15s,transform .25s var(--ease);color:var(--sobre)}
-.tarea.hecha .caja i{background:var(--acc);border-color:var(--acc);transform:scale(1.04)}
-.tarea.hecha .caja .ic{opacity:1;transform:none}
-.tarea-t{flex:1;min-width:0;min-height:48px;padding:7px 0;display:flex;flex-direction:column;justify-content:center;gap:1px;font-size:15px;line-height:1.35;overflow-wrap:anywhere}
-.tarea-t small{font-size:12.5px;color:var(--muted)}
-.tarea.hecha .tarea-t>span{color:var(--dim);text-decoration:line-through;text-decoration-color:var(--dim)}
+.tarea{display:flex;align-items:center;min-height:56px;position:relative}
+.tarea+.tarea .tarea-t{box-shadow:0 -1px 0 var(--line)}
+.caja{width:50px;height:52px;margin-left:-13px;display:flex;align-items:center;justify-content:center;flex-shrink:0;border-radius:50%}
+.caja i{width:23px;height:23px;border-radius:var(--forma);box-shadow:inset 0 0 0 1.7px var(--line2);display:flex;align-items:center;justify-content:center;transition:background-color .16s,box-shadow .16s}
+.caja .ic{color:var(--sobre);stroke-dasharray:24;stroke-dashoffset:-24}
+.tarea.hecha .caja i{background:var(--acc);box-shadow:inset 0 0 0 1.7px var(--acc)}
+.tarea.hecha .caja .ic{stroke-dashoffset:0;transition:stroke-dashoffset .24s cubic-bezier(.3,.6,.2,1) .06s}
+.tarea-t{flex:1;min-width:0;min-height:56px;padding:9px 0;display:flex;flex-direction:column;justify-content:center;gap:2px;font-size:16.5px;line-height:1.35;overflow-wrap:anywhere;--hunde:0}
+.tarea-t>span{align-self:flex-start;background:linear-gradient(currentColor,currentColor) 0 56%/0 1.2px no-repeat;transition:background-size .28s var(--ease),color .2s}
+.tarea-t small{font-size:13.5px;color:var(--muted)}
+.a-las{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;vertical-align:bottom}
+.tarea.hecha .tarea-t>span{color:var(--dim);background-size:100% 1.2px}

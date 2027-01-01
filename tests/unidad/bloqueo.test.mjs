@@ -3,7 +3,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as B from '../../js/logica/bloqueo.js';
 import * as F from '../../js/logica/foco.js';
-import { cuantas } from '../../js/dibujo/corona.js';
 import { aMs } from '../../js/nucleo/util.js';
 
 test('bloqueo: en Android el botón abre la app, y si no está, su web', () => {
@@ -29,4 +28,3 @@ test('bloqueo: el plan que se le cuenta al móvil', () => {
   assert.equal(B.enlaceNativo(l.slice(0, 2), 'https://x.y/#/hojas'), 'intent://foco?b=0-1500000_1800000-3300000#Intent;scheme=routebloqueo;package=app.route.bloqueo;S.browser_fallback_url=https%3A%2F%2Fx.y%2F%23%2Fhojas;end'); assert.match(B.enlaceNativo([], 'x', ['a.b']), /^intent:\/\/fin#Intent;/); assert.match(B.enlaceNativo(l.slice(0, 1), 'x', B.paquetes(['musica', 'claude', 'telefono', { n: 'Mía', u: 'https://x.y' }])), /^intent:\/\/foco\?b=0-1500000&a=com\.google\.android\.apps\.youtube\.music,com\.anthropic\.claude#Intent;/);
 });
 
-test('corona: cada hoja vale un rato redondo', () => { assert.deepEqual([5, 10, 15, 25, 30, 45, 50, 60, 90, 120].map(cuantas), [20, 20, 30, 25, 30, 23, 25, 30, 30, 30]); });

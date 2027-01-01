@@ -7,13 +7,16 @@ import { abrirMemoria, recuerda, recordar, guardarYa, releer, claveMemoria } fro
 import * as nav from './nucleo/nav.js';
 import { pantallas, acciones, escuchar, pintar, pintarPronto, alPintar, tic, rutaActual } from './nucleo/pintar.js';
 import { aplicarTema } from './nucleo/tema.js';
+import { objeto, ponObjetos, prepara } from './dibujo/objeto.js';
 import { aviso } from './nucleo/ui.js';
+import { escucharDedo } from './nucleo/movimiento.js';
 import { datosFijos } from './nucleo/movil.js';
 import * as D from './datos.js';
 import * as Foco from './motor/foco.js';
 import * as Descanso from './motor/descanso.js';
 import * as Hoja from './motor/hoja.js';
 import * as Bloqueo from './motor/bloqueo.js';
+import * as Avisos from './motor/avisos.js';
 import { mini } from './pantallas/mini.js';
 import { apuntar } from './pantallas/apuntar.js';
 import './pantallas/todas.js';
@@ -49,13 +52,18 @@ async function arrancar() {
   const disco = await abrirDisco(PRE);
   almacen = crearAlmacen({ api, disco, hayClave: () => !!token(), avisar: () => pintarPronto(), cambios: recuerda('sinCambios', 0) < Date.now() - 86400000, alSaberServidor: (si) => recordar('sinCambios', si ? null : Date.now()) });
   await almacen.abrir(); D.usarAlmacen(almacen, sinSitio); if (!esDemo) try { almacen.estado.hoja = localStorage.getItem(CLAVE_HOJA) || ''; } catch (e) {}
-  Hoja.abrirCopias(PRE); aplicarTema(D.ajustes()); escuchar();
-  alPintar((ruta, cambia) => { mini(ruta); if (cambia) apuntarSitio(); });
+  Hoja.abrirCopias(PRE); aplicarTema(D.ajustes()); escuchar(); escucharDedo();
+  const app = document.getElementById('app'); alPintar((ruta, cambia) => { mini(ruta); ponObjetos(app, D.ajustes(), D.datosObjeto); if (cambia) apuntarSitio(); });
   nav.iniciar(pintar, dondeAbrir(), alEnlace); window.routeListo = true;
-  almacen.alCambiar((rutas) => { if (rutas.some((r) => r.startsWith('settings/'))) aplicarTema(D.ajustes()); pintarPronto(); });
-  Foco.efectos(); latir(); if (trabajo) trabajo(); if (nueva) aviso('Conectada. Traigo tus datos…');
+  almacen.alCambiar((rutas) => { if (rutas.some((r) => r.startsWith('settings/'))) aplicarTema(D.ajustes()); pintarPronto(); Avisos.prepararPronto(); });
+  Foco.efectos(); Foco.alMover(Avisos.prepararPronto); latir(); if (trabajo) trabajo(); Avisos.recoger().then(() => Avisos.prepararPronto()); if (nueva) aviso('Conectada. Traigo tus datos…');
   if (await almacen.refrescar()) { if (!esDemo && almacen.estado.hoja) try { localStorage.setItem(CLAVE_HOJA, almacen.estado.hoja); } catch (e) {} await tras(disco); }
-  extras(true); sondear(); if (!esDemo) datosFijos();
+  extras(true); sondear(); if (!esDemo) datosFijos(); setTimeout(() => (window.requestIdleCallback || setTimeout)(pintarDeAntemano), 3500);
+}
+/** Con la portada ya puesta y el móvil tranquilo, la corona, el corte de tronco, la piedra y el libro se quedan pintados para cuando entres. */
+function pintarDeAntemano() {
+  const de = (r, clase = '') => () => { try { const h = pantallas[r].html({}); return typeof h === 'string' ? `<div class="pantalla p-${pantallas[r].parte} ${clase}">${h}</div>` : ''; } catch (e) { return ''; } }, aro = (c) => () => `<div class="pantalla ${c}"><div class="fo-aro">${objeto('corona')}</div></div>`;
+  prepara([aro('p-hojas'), aro('p-hojas bloqueo'), de('tronco'), de('raices'), ...(D.leyendo() || D.objetivoLectura() ? [de('leer')] : [])], D.ajustes(), D.datosObjeto).catch(() => {});
 }
 /** Después de la primera lectura buena: rescatar lo que solo estuviera en la versión anterior y ordenar. */
 async function tras(disco) {
@@ -81,8 +89,8 @@ function apuntarSitio() { const { ruta, p } = nav.ahora(); recordar('sitio', { r
 
 document.addEventListener('visibilitychange', () => {
   if (!almacen) return;
-  if (window.routeOlvidada) return; if (document.visibilityState === 'hidden') { const { ruta, p } = nav.ahora(); recordar('sitio', { ruta, p, y: Math.round(scrollY), at: Date.now() }); guardarYa(); almacen.subir({ alSalir: true }); clearTimeout(sonda); return; }
-  Foco.latido(); Descanso.latido(); pintarPronto(); if (rutaActual() === 'analizar' || Date.now() - almacen.estado.leido > 2 * 60000) almacen.refrescar(); extras(false); sondear();
+  if (window.routeOlvidada) return; if (document.visibilityState === 'hidden') { const { ruta, p } = nav.ahora(); recordar('sitio', { ruta, p, y: Math.round(scrollY), at: Date.now() }); guardarYa(); almacen.subir({ alSalir: true }); Avisos.preparar(true); clearTimeout(sonda); return; }
+  Avisos.recoger().then(() => Avisos.prepararPronto()); aplicarTema(D.ajustes()); Foco.latido(); Descanso.latido(); pintarPronto(); if (rutaActual() === 'analizar' || Date.now() - almacen.estado.leido > 2 * 60000) almacen.refrescar(); extras(false); sondear();
 });
 addEventListener('pagehide', () => { if (!window.routeOlvidada) guardarYa(); });
 addEventListener('online', () => { if (almacen) { almacen.subir(); almacen.refrescar(); } });
